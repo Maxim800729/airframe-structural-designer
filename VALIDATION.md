@@ -18,8 +18,16 @@
 
 - Local Windows Docker execution: the installed Docker CLI cannot access the Windows engine pipe from this environment (permission denied). Image build and runtime were verified on the GitHub-hosted Linux runner instead.
 - Project JSON import has not been exercised through the browser file picker.
-- NX Open adapter: not implemented, no NX-generated part or geometry verification.
+- NX coverage beyond the reference dimensions/profile and installed NX 12 release is not established.
 
 The automated Windows shell previously failed Maven classpath resolution with Java `WindowsLinkSupport.getRealPath` / ZIP filesystem `AccessDeniedException`. The completed build and all 23 tests ran through IntelliJ's Maven integration. Runtime execution of the packaged JAR subsequently succeeded from the shell.
 
 This test suite validates the documented simplified beam model, not structural airworthiness or CAD-derived stiffness.
+
+## NX adapter milestone
+
+- Java tests: 26 cases passed in IntelliJ Maven verification, including closed airfoil contour, reference ordinate, thickness scaling and REST geometry/beam independence.
+- NX 12 interactive journal run created and saved `nx/generated/airframe_wing_ac7c0b3c9a54.prt` and a JSON dimension report. Two solid bodies; measured full-span bounding box 10000.000000000005 mm and maximum chord bounding box 1800.0306031576354 mm for the nominal 10000/1800 mm reference.
+- Python bindings were exercised in the installed NX 12: explicit NX null objects, floating-point coordinates and UF ModlGeneral bounding-box API.
+- Generated parts, machine-specific reports and error logs are excluded from Git. Pure Python exchange tests are included in CI; they do not execute NX.
+- The earlier 0.2 CI pass applies to the pre-adapter commit. Check the latest GitHub Actions run for the adapter build/container result.

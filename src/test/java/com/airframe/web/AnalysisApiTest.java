@@ -36,6 +36,8 @@ class AnalysisApiTest {
         assertEquals(0.013950892857142857, body.path("summary").path("tipDeflectionM").asDouble(), 1e-12);
         assertEquals(13.5, body.path("geometry").path("areaM2").asDouble(), 1e-12);
         assertEquals(101, body.path("sections").size());
+        assertEquals(.12, body.path("airfoil").path("thicknessRatio").asDouble(), 1e-15);
+        assertEquals(161, body.path("airfoil").path("contour").size());
     }
 
     @Test void geometryDoesNotSilentlyChangeBeamStiffness() throws Exception {
@@ -50,6 +52,15 @@ class AnalysisApiTest {
         assertEquals(400, post("{}").statusCode());
         assertEquals(400, post("{broken").statusCode());
         assertEquals(400, post(VALID.replace("\"intervals\":100", "\"intervals\":1001")).statusCode());
+        assertEquals(400, post(VALID.replace("\"intervals\":100", "\"thicknessRatio\":0.3")).statusCode());
+    }
+
+    @Test void profileThicknessChangesGeometryWithoutChangingBeamResponse() throws Exception {
+        var response = post(VALID.replace("\"intervals\":100", "\"thicknessRatio\":0.18"));
+        assertEquals(200, response.statusCode());
+        var body = json.readTree(response.body());
+        assertEquals(.18, body.path("airfoil").path("thicknessRatio").asDouble(), 1e-15);
+        assertEquals(.013950892857142857, body.path("summary").path("tipDeflectionM").asDouble(), 1e-12);
     }
 
     @Test void webPageAndHealthEndpointAreServed() throws Exception {

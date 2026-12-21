@@ -38,7 +38,7 @@ The multi-stage image runs Java 21 as a non-root user. Compose exposes the appli
 - Station slider, input validation, saved local parameters and reference case reset.
 - Project JSON import/export (schema 1, SI); CSV results export.
 - `GET /api/health`: availability and version.
-- `POST /api/analyze`: JSON fields `semiSpanM`, `rootChordM`, `tipChordM`, `uniformLoadNPerM`, `youngModulusPa`, `secondMomentM4`; optional `intervals` (1..1000, default 100). Returns geometry, summary, sampled sections and assumptions. Invalid input returns HTTP 400.
+- `POST /api/analyze`: JSON fields `semiSpanM`, `rootChordM`, `tipChordM`, `uniformLoadNPerM`, `youngModulusPa`, `secondMomentM4`; optional `intervals` (1..1000, default 100) and `thicknessRatio` (0.06..0.24, default 0.12). Returns geometry, summary, sampled sections and assumptions. Invalid input returns HTTP 400.
 
 ## Engineering model
 
@@ -55,15 +55,19 @@ full wing area = L (root chord + tip chord)
 
 Reference: L=5 m, q=1000 N/m, E=70 GPa, I=8e-5 m^4 gives 5000 N root shear, 12500 N*m root moment and 13.950893 mm tip deflection. Chords 1.8/0.9 m give 13.5 m^2 wing area.
 
-**Planform geometry and beam stiffness are independent inputs.** Changing chords does not derive I, load or stiffness. Rib lines in the drawing are illustrative. No airfoil, spar/skin structure, torsion, buckling, fatigue, aeroelasticity or certification assessment is implemented. This is an educational engineering prototype.
+**Planform geometry and beam stiffness are independent inputs.** Changing chords does not derive I, load or stiffness. Rib lines in the drawing are illustrative. No spar/skin structure, torsion, buckling, fatigue, aeroelasticity or certification assessment is implemented. This is an educational engineering prototype.
 
 ## Connecting Siemens NX
 
-Planned data path: browser → Java API → project JSON → NX Open journal running inside NX → `.prt` model.
+The NX Open journal in `nx/airframe_nx.py` reads exported project JSON and creates a new millimetre `.prt` containing two solid half-wings. The browser now offers a NACA 00xx symmetric profile thickness (6–24%, default 12%), a normalized profile view and the journal download under **Know the model**.
 
-The JSON already contains SI dimensions for the wing planform. A future adapter must validate its schema, convert metres to the NX part's length units, and create geometry using APIs supported by the installed NX release. A first milestone can create an unswept trapezoidal outline. A solid wing additionally needs an airfoil or an explicit thickness model; those parameters are not yet present.
+Save the journal and `airframe-project.json` in the same folder, then play the journal inside NX (Alt+F8). Each run writes a unique `.prt` and dimension report under `generated/`. The supplied example can be used without the web application. See [Russian NX instructions](nx/README_RU.md).
 
-NX Open integration is **not implemented or tested**. NX 12 and this Java 21 service should run in separate processes; compatibility with NX's Java runtime must not be assumed. No NX libraries or proprietary files are distributed in this project. Docker packages the web calculation service, not NX.
+The adapter uses closed-edge, cosine-sampled airfoil sections and NX cubic splines. It creates two separate solids meeting at the root; it does not unite them or add internal structure. X follows the chord aft, Y the span right, Z up. Input lengths are metres and are explicitly converted to millimetres. Chords must be at least 0.01 m for this adapter. Files larger than 128 KB and unsupported schema/units are rejected. A legacy schema 1 file without `thicknessRatio` uses 0.12. Saved calculation results are ignored by the journal; it rebuilds from parameters.
+
+A reference part was generated and saved in NX 12: 2 solids, 10000 mm full span, approximate bounding-box chord 1800.031 mm (nominal 1800 mm). This verifies a basic reference geometry, not all NX releases or the entire input range. The profile uses a closed trailing-edge modification of the NACA thickness law (coefficient -0.1036). Splines approximate the sampled profile.
+
+NX runs locally as a separate process from Java 21 and Docker. No Siemens libraries or proprietary files are redistributed in the source repository. Thickness and chords do not derive I; structural response still uses the explicitly entered constant beam stiffness.
 
 ## Checks and structure
 

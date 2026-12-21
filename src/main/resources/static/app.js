@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
-const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100 };
-const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4'];
-const inputForApi = { youngModulusPa: 'youngModulusGPa' };
+const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100 };
+const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'thicknessPercent', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4'];
+const inputForApi = { youngModulusPa: 'youngModulusGPa', thicknessRatio: 'thicknessPercent' };
 const form = $('analysis-form');
 let result = null;
 let parameters = null;
@@ -15,12 +15,13 @@ function readInputs() {
   if (!Object.values(values).every(Number.isFinite)) throw new Error('Enter a finite number in every field.');
   return { semiSpanM: values.semiSpanM, rootChordM: values.rootChordM, tipChordM: values.tipChordM,
     uniformLoadNPerM: values.uniformLoadNPerM, youngModulusPa: values.youngModulusGPa * 1e9,
-    secondMomentM4: values.secondMomentM4, intervals: 100 };
+    secondMomentM4: values.secondMomentM4, thicknessRatio: values.thicknessPercent / 100, intervals: 100 };
 }
 
 function fillInputs(values) {
   for (const name of inputNames) {
-    const value = name === 'youngModulusGPa' ? values.youngModulusPa / 1e9 : values[name];
+    const value = name === 'youngModulusGPa' ? values.youngModulusPa / 1e9
+      : name === 'thicknessPercent' ? (values.thicknessRatio ?? .12) * 100 : values[name];
     if (!Number.isFinite(value)) throw new Error('The project contains missing or invalid parameters.');
     $(name).value = String(value);
   }
@@ -104,6 +105,10 @@ function render() {
   $('aspect-ratio').textContent = `Aspect ratio ${format(geometry.aspectRatio)}`;
   $('full-span').textContent = `${format(geometry.fullSpanM)} m`;
   $('taper-ratio').textContent = format(geometry.taperRatio, 3);
+  if (!result.airfoil) throw new Error('Rebuild and restart the Java application to enable airfoil geometry.');
+  const profile = result.airfoil;
+  $('airfoil-label').textContent = `NACA 00xx · t/c = ${format(profile.thicknessRatio * 100)}%`;
+  $('airfoil-view').innerHTML = `<line x1="60" x2="700" y1="90" y2="90" stroke="#b2c5cf" stroke-dasharray="4 4"/><path d="${profile.contour.map((p, i) => `${i ? 'L' : 'M'}${60 + p.xOverChord * 640},${90 - p.zOverChord * 640}`).join(' ')}Z" fill="#d5eeea" stroke="#168c73" stroke-width="2"/>`;
   renderStation();
 }
 
@@ -204,7 +209,7 @@ $('import-file').addEventListener('change', async event => {
     if (file.size > 128 * 1024) throw new Error('Choose a project JSON file smaller than 128 KB.');
     const project = JSON.parse(await file.text());
     if (project.type !== 'airframe-project' || project.schemaVersion !== 1 || project.units !== 'SI' || !project.parameters) throw new Error('This is not a supported Airframe project file (schema 1, SI units).');
-    const p = project.parameters;
+    const p = { ...project.parameters, thicknessRatio: project.parameters.thicknessRatio ?? .12 };
     for (const key of Object.keys(defaults)) if (!Number.isFinite(p[key])) throw new Error('The project contains missing or invalid parameters.');
     fillInputs(p); setDirty(); await analyze();
   } catch (error) { showError(error.message); }
@@ -213,6 +218,9 @@ $('import-file').addEventListener('change', async event => {
 
 try {
   const saved = JSON.parse(localStorage.getItem('airframe.parameters.v1'));
-  if (saved && Object.keys(defaults).every(key => Number.isFinite(saved[key]))) fillInputs(saved);
+  if (saved) {
+    saved.thicknessRatio ??= .12;
+    if (Object.keys(defaults).every(key => Number.isFinite(saved[key]))) fillInputs(saved);
+  }
 } catch { fillInputs(defaults); }
 analyze();

@@ -1,0 +1,1 @@
+{"type":"airframe-project","schemaVersion":1,"units":"SI","parameters":{"semiSpanM":5,"rootChordM":1.8,"tipChordM":0.9,"thicknessRatio":0.12,"uniformLoadNPerM":1000,"youngModulusPa":70000000000,"secondMomentM4":0.00008,"intervals":100}}

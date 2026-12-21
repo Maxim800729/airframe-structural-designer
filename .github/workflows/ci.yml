@@ -14,6 +14,8 @@ jobs:
           cache: maven
       - name: Verify engineering core and API
         run: mvn -B -ntp verify
+      - name: Verify NX exchange mathematics and schema
+        run: python3 -m unittest discover -s nx -p 'test_*.py' -v
       - name: Build container
         run: docker build -t airframe:test .
       - name: Smoke test container
