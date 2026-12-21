@@ -6,8 +6,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -23,7 +23,8 @@ jobs:
           trap 'docker logs airframe-smoke; docker rm -f airframe-smoke' EXIT
           for attempt in {1..45}; do
             if curl --fail --silent http://127.0.0.1:8080/api/health; then
-              curl --fail --silent http://127.0.0.1:8080/ | grep -q 'Wing analysis'
+              curl --fail --silent --show-error --output /tmp/airframe-home.html http://127.0.0.1:8080/
+              grep -q 'Wing analysis' /tmp/airframe-home.html
               exit 0
             fi
             sleep 2
