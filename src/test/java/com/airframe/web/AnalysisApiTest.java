@@ -73,4 +73,16 @@ class AnalysisApiTest {
         assertEquals(200, health.statusCode());
         assertEquals("UP", json.readTree(health.body()).path("status").asText());
     }
+
+    @Test void structureLayoutIsReturnedWithoutChangingTheBeam() throws Exception {
+        var response = post(VALID.replace("\"semiSpanM\":5", "\"semiSpanM\":6")
+                .replace("\"intervals\":100", "\"structureEnabled\":true"));
+        assertEquals(200, response.statusCode());
+        var body = json.readTree(response.body());
+        assertEquals(25, body.path("structure").path("ribStationsM").size());
+        assertEquals(.5, body.path("structure").path("actualRibPitchM").asDouble(), 1e-12);
+        assertEquals(.2, body.path("structure").path("parameters").path("frontSparRatio").asDouble(), 1e-12);
+        assertEquals(.028928571428571428, body.path("summary").path("tipDeflectionM").asDouble(), 1e-12);
+        assertEquals(400, post(VALID.replace("\"intervals\":100", "\"frontSparRatio\":0.8,\"rearSparRatio\":0.2")).statusCode());
+    }
 }

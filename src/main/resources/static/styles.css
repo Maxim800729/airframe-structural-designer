@@ -11,3 +11,4 @@ label,legend,.text-button,.input-panel .text-button,.chart-heading h3{font-size:
 .field-note,.model-tag strong,.model-tag div>span,.metric-card small,.subtle-tag,.geometry-strip>div>span,.strip-note,.chart-heading span,.station-control label,.station-control output,.station-values,.assumptions-panel summary>span>span,.page-footer,.api-status,.calculation-state{font-size:.75rem}
 .input-with-unit>span,.geometry-strip strong,.assumptions-panel summary strong{font-size:.875rem}
 .airfoil-panel{padding:24px}.airfoil-panel svg{display:block;width:100%;max-height:200px}.airfoil-panel .field-note{margin-bottom:0}
+.structure-toggle{clear:both;display:flex;width:100%;align-items:center;gap:8px;margin-bottom:16px}.structure-toggle input{flex:0 0 16px;width:16px;height:16px;margin:0;accent-color:#087e83}.structure-summary{margin:0;padding:14px 24px;color:#52717e;font-size:12px;border-top:1px solid #e8eff2}

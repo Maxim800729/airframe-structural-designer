@@ -55,15 +55,19 @@ full wing area = L (root chord + tip chord)
 
 Reference: L=5 m, q=1000 N/m, E=70 GPa, I=8e-5 m^4 gives 5000 N root shear, 12500 N*m root moment and 13.950893 mm tip deflection. Chords 1.8/0.9 m give 13.5 m^2 wing area.
 
-**Planform geometry and beam stiffness are independent inputs.** Changing chords does not derive I, load or stiffness. Rib lines in the drawing are illustrative. No spar/skin structure, torsion, buckling, fatigue, aeroelasticity or certification assessment is implemented. This is an educational engineering prototype.
+**Planform geometry and beam stiffness are independent inputs.** Changing chords or the CAD structure does not derive I, load or stiffness. The drawing shows the configured spars and rib stations. No skin, torsion, buckling, fatigue, aeroelasticity or certification assessment is implemented. This is an educational engineering prototype.
 
 ## Connecting Siemens NX
 
-The NX Open journal in `nx/airframe_nx.py` reads exported project JSON and creates a new millimetre `.prt` containing two solid half-wings. The browser now offers a NACA 00xx symmetric profile thickness (6–24%, default 12%), a normalized profile view and the journal download under **Know the model**.
+The NX Open journal in `nx/airframe_nx.py` reads exported project JSON and creates a new millimetre `.prt`. Enable **Spars & ribs** to build two spar webs per half-wing and separate full-profile ribs; disable it for two solid half-wing envelopes. The browser offers a NACA 00xx symmetric profile thickness (6–24%, default 12%), a normalized profile view and the journal download under **Know the model**.
 
 Save the journal and `airframe-project.json` in the same folder, then play the journal inside NX (Alt+F8). Each run writes a unique `.prt` and dimension report under `generated/`. The supplied example can be used without the web application. See [Russian NX instructions](nx/README_RU.md).
 
-The adapter uses closed-edge, cosine-sampled airfoil sections and NX cubic splines. It creates two separate solids meeting at the root; it does not unite them or add internal structure. X follows the chord aft, Y the span right, Z up. Input lengths are metres and are explicitly converted to millimetres. Chords must be at least 0.01 m for this adapter. Files larger than 128 KB and unsupported schema/units are rejected. A legacy schema 1 file without `thicknessRatio` uses 0.12. Saved calculation results are ignored by the journal; it rebuilds from parameters.
+The adapter uses closed-edge, cosine-sampled airfoil sections and NX cubic splines. X follows the chord aft, Y the span right, Z up. Input lengths are metres and are explicitly converted to millimetres. Chords must be at least 0.01 m for this adapter. Files larger than 128 KB and unsupported schema/units are rejected. A legacy schema 1 file without `thicknessRatio` uses 0.12; absent `structureEnabled` preserves envelope-only geometry. Saved calculation results are ignored by the journal; it rebuilds from parameters.
+
+Optional API/project parameters: `structureEnabled` (default false for legacy requests), `frontSparRatio` (0.20), `rearSparRatio` (0.65), `ribSpacingM` (0.5), `sparThicknessM` (0.005), `ribThicknessM` (0.005). A fresh browser reference case enables structure. Rib spacing is a maximum: each semi-span is divided into equal bays, with one shared root rib and ribs at both tips (at most 201 ribs). Terminal ribs shift inboard by half their thickness. Spar thickness is measured normal to the web in plan view. Components are trimmed to the wing envelope, which is retained hidden on layer 20; red webs use layer 10 and green ribs layer 11. Joints overlap; no flanges, cutouts, skin, mass or stiffness extraction are included.
+
+NX 12 verification of the 12 m wing with the default layout produced 4 spar web solids, 25 rib solids and 1 hidden reference envelope. All ribs measured 5 mm thick. These are geometry checks, not strength sizing.
 
 A reference part was generated and saved in NX 12: 2 solids, 10000 mm full span, approximate bounding-box chord 1800.031 mm (nominal 1800 mm). This verifies a basic reference geometry, not all NX releases or the entire input range. The profile uses a closed trailing-edge modification of the NACA thickness law (coefficient -0.1036). Splines approximate the sampled profile.
 

@@ -1,5 +1,13 @@
 # Validation of milestone 0.2
 
+## Spars and ribs extension
+
+- IntelliJ Maven `verify` on Java 21 passed: 30 JUnit cases, zero failures/errors/skips (14 calculator, 2 CLI, 2 airfoil, 3 planform, 3 structure, 6 HTTP).
+- NX 12 built and saved the 12 m full-span wing with 4 separate spar web bodies, 25 rib bodies and 1 hidden reference envelope. All components were solid, within span bounds; rib bounding-box thicknesses were 5 mm. Layers 10/11 were made selectable and component visibility was checked interactively.
+- Browser checked 20%/65% spars, 0.5 m pitch, 5 mm walls, 25 rib stations, unchanged 28.93 mm beam tip deflection, structure disable/re-enable and rejected crossed spars with exports disabled. JSON download preserved SI values (.20, .65, .005 m); no console warnings/errors were observed.
+- Eight pure Python tests are included for exchange/profile/layout checks; execution is delegated to CI. NX geometry itself was exercised locally in the installed NX 12.
+- Geometry is a prototype: joints overlap; no flanges, cutouts, skin, mass/stiffness extraction or strength sizing. NX coverage beyond the reference dimensions and installed version is not established.
+
 ## Passed
 
 - Full Maven `verify` in IntelliJ IDEA using JDK 21.0.8: BUILD SUCCESS, exit code 0.

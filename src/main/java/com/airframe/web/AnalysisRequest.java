@@ -15,5 +15,8 @@ public record AnalysisRequest(
         @NotNull @Positive Double rootChordM,
         @NotNull @Positive Double tipChordM,
         @DecimalMin("0.06") @DecimalMax("0.24") Double thicknessRatio,
+        Boolean structureEnabled,
+        Double frontSparRatio, Double rearSparRatio, Double ribSpacingM,
+        Double sparThicknessM, Double ribThicknessM,
         @Min(1) @Max(1000) Integer intervals) {
 }

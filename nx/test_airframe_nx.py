@@ -1,6 +1,6 @@
 import math
 import unittest
-from airframe_nx import parameters_from_project, section_points, half_thickness
+from airframe_nx import parameters_from_project, section_points, half_thickness, rib_stations, spar_sections
 
 
 class ExchangeTests(unittest.TestCase):
@@ -48,6 +48,37 @@ class ExchangeTests(unittest.TestCase):
             self.assertEqual((a[0], -a[1], a[2]), b)
             self.assertAlmostEqual(r[0], 2*a[0])
             self.assertAlmostEqual(r[2], 2*a[2])
+
+    def test_structure_stations_and_backward_compatibility(self):
+        self.assertFalse(parameters_from_project(self.project())['structureEnabled'])
+        project = self.project()
+        project['parameters'].update(semiSpanM=6, structureEnabled=True)
+        p = parameters_from_project(project)
+        stations = rib_stations(p)
+        self.assertEqual(25, len(stations))
+        self.assertEqual(1, stations.count(0))
+        self.assertEqual((-6, 6), (stations[0], stations[-1]))
+        self.assertTrue(all(abs(stations[i]-stations[i-1]-.5) < 1e-12 for i in range(1,len(stations))))
+
+    def test_web_has_prescribed_normal_thickness_and_mirrors(self):
+        p = parameters_from_project(self.project())
+        front = spar_sections(p, .65, 1)
+        left = spar_sections(p, .65, -1)
+        slope = .65 * (p['tipChordM']-p['rootChordM'])/p['semiSpanM']
+        width = front[0][1][0] - front[0][0][0]
+        self.assertAlmostEqual(5, width / math.sqrt(1+slope*slope), places=10)
+        for right_points, left_points in zip(front,left):
+            for a,b in zip(right_points,left_points):
+                self.assertEqual((a[0],-a[1],a[2]), b)
+
+    def test_structure_rejects_bad_spacing_crossed_spars_and_oversized_walls(self):
+        for changes in [{'frontSparRatio': .8}, {'ribSpacingM': .01}, {'sparThicknessM': .05},
+                        {'ribSpacingM': .05, 'semiSpanM': 100}, {'structureEnabled': 'yes'}]:
+            project = self.project()
+            project['parameters'].update(structureEnabled=True)
+            project['parameters'].update(changes)
+            with self.assertRaises(ValueError):
+                parameters_from_project(project)
 
 
 if __name__ == '__main__':

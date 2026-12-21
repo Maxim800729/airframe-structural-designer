@@ -1,7 +1,11 @@
 const $ = (id) => document.getElementById(id);
-const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100 };
-const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'thicknessPercent', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4'];
-const inputForApi = { youngModulusPa: 'youngModulusGPa', thicknessRatio: 'thicknessPercent' };
+const structureDefaults = { structureEnabled: false, frontSparRatio: .20, rearSparRatio: .65, ribSpacingM: .5, sparThicknessM: .005, ribThicknessM: .005 };
+const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100, ...structureDefaults, structureEnabled: true };
+const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'thicknessPercent', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4', 'frontSparPercent', 'rearSparPercent', 'ribSpacingM', 'sparThicknessMm', 'ribThicknessMm'];
+const conversions = { youngModulusGPa: ['youngModulusPa', 1e9], thicknessPercent: ['thicknessRatio', .01], frontSparPercent: ['frontSparRatio', .01], rearSparPercent: ['rearSparRatio', .01], sparThicknessMm: ['sparThicknessM', .001], ribThicknessMm: ['ribThicknessM', .001] };
+const inputForApi = Object.fromEntries(Object.entries(conversions).map(([field, [api]]) => [api, field]));
+const supportedParameters = values => ({ thicknessRatio: .12, ...structureDefaults, ...values });
+const validParameters = values => Object.keys(defaults).filter(k => k !== 'structureEnabled').every(k => Number.isFinite(values[k])) && typeof values.structureEnabled === 'boolean';
 const form = $('analysis-form');
 let result = null;
 let parameters = null;
@@ -13,18 +17,18 @@ const compact = (value) => Math.abs(value) !== 0 && (Math.abs(value) < .001 || M
 function readInputs() {
   const values = Object.fromEntries(inputNames.map(name => [name, $(name).valueAsNumber]));
   if (!Object.values(values).every(Number.isFinite)) throw new Error('Enter a finite number in every field.');
-  return { semiSpanM: values.semiSpanM, rootChordM: values.rootChordM, tipChordM: values.tipChordM,
-    uniformLoadNPerM: values.uniformLoadNPerM, youngModulusPa: values.youngModulusGPa * 1e9,
-    secondMomentM4: values.secondMomentM4, thicknessRatio: values.thicknessPercent / 100, intervals: 100 };
+  return { ...Object.fromEntries(inputNames.map(name => { const [api, scale] = conversions[name] || [name, 1]; return [api, values[name] * scale]; })), structureEnabled: $('structureEnabled').checked, intervals: 100 };
 }
 
 function fillInputs(values) {
+  values = supportedParameters(values);
   for (const name of inputNames) {
-    const value = name === 'youngModulusGPa' ? values.youngModulusPa / 1e9
-      : name === 'thicknessPercent' ? (values.thicknessRatio ?? .12) * 100 : values[name];
+    const [api, scale] = conversions[name] || [name, 1];
+    const value = values[api] / scale;
     if (!Number.isFinite(value)) throw new Error('The project contains missing or invalid parameters.');
     $(name).value = String(value);
   }
+  $('structureEnabled').checked = values.structureEnabled;
 }
 
 function setDirty() {
@@ -50,7 +54,7 @@ async function analyze() {
   controller = active;
   const timeout = setTimeout(() => active.abort(), 12000);
   $('analyze-button').disabled = true;
-  for (const name of [...inputNames, 'reset-button', 'import-button']) $(name).disabled = true;
+  for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = true;
   $('analyze-button').textContent = 'Calculating…';
   $('results').setAttribute('aria-busy', 'true');
   $('calculation-state').textContent = 'Calculating with the Java API…';
@@ -87,7 +91,7 @@ async function analyze() {
     clearTimeout(timeout);
     if (controller === active) {
       $('analyze-button').disabled = false;
-      for (const name of [...inputNames, 'reset-button', 'import-button']) $(name).disabled = false;
+      for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = false;
       $('analyze-button').textContent = 'Analyze wing';
       $('results').setAttribute('aria-busy', 'false');
     }
@@ -105,6 +109,10 @@ function render() {
   $('aspect-ratio').textContent = `Aspect ratio ${format(geometry.aspectRatio)}`;
   $('full-span').textContent = `${format(geometry.fullSpanM)} m`;
   $('taper-ratio').textContent = format(geometry.taperRatio, 3);
+  const structure = result.structure;
+  $('structure-summary').textContent = structure?.parameters.enabled
+    ? `NX structure: 4 spar webs · ${structure.ribStationsM.length} ribs · actual pitch ${format(structure.actualRibPitchM, 3)} m. Geometry only; I remains prescribed.`
+    : 'NX structure disabled · Wing envelope only';
   if (!result.airfoil) throw new Error('Rebuild and restart the Java application to enable airfoil geometry.');
   const profile = result.airfoil;
   $('airfoil-label').textContent = `NACA 00xx · t/c = ${format(profile.thicknessRatio * 100)}%`;
@@ -136,10 +144,15 @@ function drawPlanform(fraction) {
   const rootHeight = g.rootChordM * scale;
   const tipHeight = g.tipChordM * scale;
   let ribs = '';
-  for (const direction of [-1, 1]) for (let i = 1; i < 10; i++) {
-    const f = i / 10;
-    const x = 380 + direction * semiSpan * f;
-    ribs += `<line x1="${x}" y1="45" x2="${x}" y2="${45 + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".35"/>`;
+  if (result.structure?.parameters.enabled) {
+    for (const station of result.structure.ribStationsM) {
+      const f = Math.abs(station) / g.semiSpanM;
+      const x = 380 + station / g.semiSpanM * semiSpan;
+      ribs += `<line x1="${x}" y1="45" x2="${x}" y2="${45 + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".7"/>`;
+    }
+    for (const ratio of [result.structure.parameters.frontSparRatio, result.structure.parameters.rearSparRatio]) {
+      ribs += `<path d="M${left} ${45 + tipHeight*ratio}L380 ${45 + rootHeight*ratio}L${right} ${45 + tipHeight*ratio}" fill="none" stroke="#bf8035" stroke-width="2"/>`;
+    }
   }
   const stationX = 380 + semiSpan * fraction;
   const stationHeight = rootHeight + fraction * (tipHeight - rootHeight);
@@ -191,6 +204,7 @@ function download(name, content, type) {
 
 form.addEventListener('submit', event => { event.preventDefault(); analyze(); });
 for (const name of inputNames) $(name).addEventListener('input', () => { clearErrors(); setDirty(); });
+$('structureEnabled').addEventListener('change', () => { clearErrors(); setDirty(); });
 $('station').addEventListener('input', renderStation);
 $('reset-button').addEventListener('click', () => { fillInputs(defaults); $('station').value = '50'; setDirty(); analyze(); });
 $('export-json').addEventListener('click', () => {
@@ -209,8 +223,8 @@ $('import-file').addEventListener('change', async event => {
     if (file.size > 128 * 1024) throw new Error('Choose a project JSON file smaller than 128 KB.');
     const project = JSON.parse(await file.text());
     if (project.type !== 'airframe-project' || project.schemaVersion !== 1 || project.units !== 'SI' || !project.parameters) throw new Error('This is not a supported Airframe project file (schema 1, SI units).');
-    const p = { ...project.parameters, thicknessRatio: project.parameters.thicknessRatio ?? .12 };
-    for (const key of Object.keys(defaults)) if (!Number.isFinite(p[key])) throw new Error('The project contains missing or invalid parameters.');
+    const p = supportedParameters(project.parameters);
+    if (!validParameters(p)) throw new Error('The project contains missing or invalid parameters.');
     fillInputs(p); setDirty(); await analyze();
   } catch (error) { showError(error.message); }
   finally { event.target.value = ''; }
@@ -219,8 +233,8 @@ $('import-file').addEventListener('change', async event => {
 try {
   const saved = JSON.parse(localStorage.getItem('airframe.parameters.v1'));
   if (saved) {
-    saved.thicknessRatio ??= .12;
-    if (Object.keys(defaults).every(key => Number.isFinite(saved[key]))) fillInputs(saved);
+    const p = supportedParameters(saved);
+    if (validParameters(p)) fillInputs(p);
   }
 } catch { fillInputs(defaults); }
 analyze();

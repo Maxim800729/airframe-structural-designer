@@ -5,6 +5,7 @@ import com.airframe.model.CantileverWing;
 import com.airframe.model.SectionResult;
 import com.airframe.model.WingGeometry;
 import com.airframe.model.AirfoilProfile;
+import com.airframe.model.WingStructure;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -29,11 +30,17 @@ public class AnalysisController {
         var geometry = new WingGeometry(request.semiSpanM(), request.rootChordM(), request.tipChordM());
         var result = calculator.analyze(wing, request.intervals() == null ? 100 : request.intervals());
         var profile = new AirfoilProfile(request.thicknessRatio() == null ? 0.12 : request.thicknessRatio());
+        var structure = new WingStructure(Boolean.TRUE.equals(request.structureEnabled()),
+                valueOr(request.frontSparRatio(), .20), valueOr(request.rearSparRatio(), .65),
+                valueOr(request.ribSpacingM(), .5), valueOr(request.sparThicknessM(), .005), valueOr(request.ribThicknessM(), .005));
+        structure.validateFor(geometry);
         return new AnalysisResponse(1, "SI", wing,
                 new Geometry(geometry.semiSpanM(), geometry.rootChordM(), geometry.tipChordM(),
                         geometry.fullSpanM(), geometry.areaM2(), geometry.aspectRatio(), geometry.taperRatio()),
                 new Summary(result.root().shearN(), result.root().bendingMomentNm(), result.tip().deflectionM()),
                 result.sections(), new Airfoil("NACA00", profile.thicknessRatio(), "closed", profile.contour()),
+                new Structure(structure, structure.ribStationsM(wing.semiSpanM()),
+                        structure.enabled() ? structure.actualPitchM(wing.semiSpanM()) : 0),
                 List.of("Fixed root and free tip", "Static uniform transverse load",
                         "Constant Young's modulus and second moment of area", "Small-deflection Euler-Bernoulli bending",
                         "Planform chords do not determine the equivalent beam stiffness",
@@ -41,10 +48,12 @@ public class AnalysisController {
     }
 
     public record Summary(double rootShearN, double rootMomentNm, double tipDeflectionM) { }
+    private static double valueOr(Double value, double fallback) { return value == null ? fallback : value; }
+    public record Structure(WingStructure parameters, List<Double> ribStationsM, double actualRibPitchM) { }
     public record Geometry(double semiSpanM, double rootChordM, double tipChordM, double fullSpanM,
                            double areaM2, double aspectRatio, double taperRatio) { }
     public record AnalysisResponse(int schemaVersion, String units, CantileverWing beam, Geometry geometry,
-                                   Summary summary, List<SectionResult> sections, Airfoil airfoil, List<String> assumptions) { }
+                                   Summary summary, List<SectionResult> sections, Airfoil airfoil, Structure structure, List<String> assumptions) { }
     public record Airfoil(String family, double thicknessRatio, String trailingEdge,
                           List<AirfoilProfile.Point> contour) { }
 }
