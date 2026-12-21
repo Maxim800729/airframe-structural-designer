@@ -11,11 +11,12 @@
 - Responsive inspection at 1440 px and 390 px: no document horizontal overflow.
 - Frontend JavaScript syntax check passed.
 - `docker compose config --quiet` passed.
+- GitHub Actions run [50869635171](https://github.com/Maxim800729/airframe-structural-designer/actions/runs/50869635171) passed for commit `d136b76`: Maven verification, Docker image build, and a live container smoke test of `/api/health` and the home page. Total duration: 2 minutes. The first run exposed a pipe-output issue in the smoke check; the check now saves the full page before checking its contents.
+- Published public source: [Maxim800729/airframe-structural-designer](https://github.com/Maxim800729/airframe-structural-designer).
 
 ## Not verified
 
-- Docker image build and container runtime: the installed Docker CLI cannot access the Windows engine pipe from this environment (permission denied). No successful image build or container launch is claimed.
-- GitHub Actions: workflow prepared; no hosted CI run has been observed.
+- Local Windows Docker execution: the installed Docker CLI cannot access the Windows engine pipe from this environment (permission denied). Image build and runtime were verified on the GitHub-hosted Linux runner instead.
 - Project JSON import has not been exercised through the browser file picker.
 - NX Open adapter: not implemented, no NX-generated part or geometry verification.
 
