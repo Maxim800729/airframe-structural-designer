@@ -7,3 +7,6 @@ work
 *.iml
 .env
 .env.*
+/nx/generated/
+__pycache__/
+*.pyc
