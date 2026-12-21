@@ -1,5 +1,10 @@
 # Validation of milestone 0.2
 
+## Zero quarter-chord sweep
+
+- NX 12 rebuilt the 12 m structure after shifting both tip sections aft by 225 mm. Reference quarter-chord X is 450 mm at root and both tips; declared quarter-chord sweep is 0 degrees. The part saved with 4 web solids, 25 rib solids and a hidden reference envelope; solid extents and all 5 mm rib thicknesses passed the journal checks.
+- Nine Python tests passed inside NX's Python runtime, including zero quarter-chord sweep for normal taper, reverse taper and equal chords, plus spar normal thickness and left/right symmetry. Frontend JavaScript syntax check passed.
+
 ## Spars and ribs extension
 
 - IntelliJ Maven `verify` on Java 21 passed: 30 JUnit cases, zero failures/errors/skips (14 calculator, 2 CLI, 2 airfoil, 3 planform, 3 structure, 6 HTTP).

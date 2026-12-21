@@ -34,7 +34,7 @@
             <fieldset><legend><span class="field-icon">◇</span> Wing geometry</legend>
               <label for="semiSpanM">Semi-span <span>L</span></label><div class="input-with-unit"><input id="semiSpanM" name="semiSpanM" type="number" value="5" min="0.001" max="10000" step="any" required><span>m</span></div>
               <div class="field-pair"><div><label for="rootChordM">Root chord</label><div class="input-with-unit"><input id="rootChordM" name="rootChordM" type="number" value="1.8" min="0.001" max="1000" step="any" required><span>m</span></div></div><div><label for="tipChordM">Tip chord</label><div class="input-with-unit"><input id="tipChordM" name="tipChordM" type="number" value="0.9" min="0.001" max="1000" step="any" required><span>m</span></div></div></div>
-              <p class="field-note">Symmetric, unswept trapezoidal planform.</p>
+              <p class="field-note">Symmetric trapezoid · Quarter-chord sweep 0°.</p>
               <label for="thicknessPercent">NACA 00xx thickness <span>t/c</span></label><div class="input-with-unit"><input id="thicknessPercent" name="thicknessPercent" type="number" value="12" min="6" max="24" step="any" required><span>%</span></div>
               <p class="field-note">Symmetric airfoil · Closed trailing edge · No twist</p>
             </fieldset>
@@ -67,7 +67,7 @@
           <section class="panel planform-panel" aria-labelledby="planform-title">
             <div class="panel-heading"><div><p class="eyebrow">GEOMETRY OVERVIEW</p><h2 id="planform-title">Wing planform</h2></div><span class="subtle-tag">Top view · metres</span></div>
             <div class="planform-canvas"><svg id="planform" viewBox="0 0 760 240" role="img" aria-label="Wing planform will appear after analysis"><text x="380" y="120" text-anchor="middle" fill="#6b7b84" font-size="16">Calculate a model to view the wing planform.</text></svg></div>
-            <p class="structure-summary" id="structure-summary">Structure geometry will appear after analysis.</p><div class="geometry-strip"><div><span>Full span</span><strong id="full-span">—</strong></div><div><span>Taper ratio</span><strong id="taper-ratio">—</strong></div><div><span>Idealization</span><strong>Unswept trapezoid</strong></div><div class="strip-note">Chords describe the planform.<br>Beam stiffness is entered separately.</div></div>
+            <p class="structure-summary" id="structure-summary">Structure geometry will appear after analysis.</p><div class="geometry-strip"><div><span>Full span</span><strong id="full-span">—</strong></div><div><span>Taper ratio</span><strong id="taper-ratio">—</strong></div><div><span>Idealization</span><strong>0° at quarter chord</strong></div><div class="strip-note">Chords describe the planform.<br>Beam stiffness is entered separately.</div></div>
           </section>
           <section class="panel airfoil-panel" aria-labelledby="airfoil-title"><div class="panel-heading"><div><p class="eyebrow">SECTION GEOMETRY</p><h2 id="airfoil-title">Airfoil profile</h2></div><span class="subtle-tag" id="airfoil-label">NACA 00xx</span></div><svg id="airfoil-view" viewBox="0 0 760 180" role="img" aria-label="Symmetric airfoil section"></svg><p class="field-note">Normalized profile · Equal scale on both axes · CAD geometry does not derive beam stiffness.</p></section>
           <section class="panel response-panel" aria-labelledby="response-title">

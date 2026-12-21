@@ -75,11 +75,12 @@ def rib_stations(p):
 
 def spar_sections(p, fraction, sign):
     # X-width accounts for web sweep, so thickness normal to the web is prescribed.
-    slope = fraction * (p['tipChordM'] - p['rootChordM']) / p['semiSpanM']
+    slope = (fraction - .25) * (p['tipChordM'] - p['rootChordM']) / p['semiSpanM']
     half_width = 500 * p['sparThicknessM'] * math.sqrt(1 + slope * slope)
     profiles = []
     for y, chord in [(0.0, p['rootChordM']), (sign * p['semiSpanM'], p['tipChordM'])]:
-        x, h = 1000 * fraction * chord, 1000 * chord * p['thicknessRatio']
+        x = 1000 * (leading_edge_offset(p['rootChordM'], chord) + fraction * chord)
+        h = 1000 * chord * p['thicknessRatio']
         profiles.append([(x-half_width, 1000*y, -h), (x+half_width, 1000*y, -h),
                          (x+half_width, 1000*y, h), (x-half_width, 1000*y, h)])
     return profiles
@@ -92,12 +93,17 @@ def half_thickness(x, ratio):
                         + .2843 * x*x*x - .1036 * x*x*x*x)
 
 
-def section_points(chord_m, span_m, ratio, intervals=80):
+def leading_edge_offset(root_chord_m, chord_m):
+    """Keep X at quarter chord constant across the span (zero c/4 sweep)."""
+    return .25 * (root_chord_m - chord_m)
+
+
+def section_points(chord_m, span_m, ratio, intervals=80, leading_edge_m=0.0):
     """X: chord aft, Y: span right, Z: up; convert SI metres to mm."""
     upper = []
     for i in range(intervals + 1):
         x = (1 - math.cos(math.pi * i / intervals)) / 2
-        upper.append((1000.0 * chord_m * x, 1000.0 * span_m,
+        upper.append((1000.0 * (leading_edge_m + chord_m * x), 1000.0 * span_m,
                       1000.0 * chord_m * half_thickness(x, ratio)))
     lower = [(x, y, -z) for x, y, z in reversed(upper)]
     return upper, lower
@@ -126,7 +132,8 @@ def create_half(part, span_m, root_m, tip_m, ratio, name, nx):
     import NXOpen.Features
     profiles = []
     for span, chord in [(0, root_m), (span_m, tip_m)]:
-        upper, lower = section_points(chord, span, ratio)
+        upper, lower = section_points(chord, span, ratio,
+                                      leading_edge_m=leading_edge_offset(root_m, chord))
         pair = [create_spline(part, upper, nx), create_spline(part, lower, nx)]
         profiles.append((pair, upper[20]))
     return loft_curves(part, profiles, name, nx)
@@ -210,6 +217,9 @@ def create_structure(part, halves, p, nx):
             body.RedisplayObject()
             components.append((body, name, None))
     max_chord = 1000 * max(p['rootChordM'], p['tipChordM'])
+    tip_offset = 1000 * leading_edge_offset(p['rootChordM'], p['tipChordM'])
+    min_x = min(0.0, tip_offset)
+    max_x = max(1000*p['rootChordM'], tip_offset+1000*p['tipChordM'])
     height = max_chord * p['thicknessRatio']
     t = 1000 * p['ribThicknessM']
     for i, station in enumerate(rib_stations(p)):
@@ -217,8 +227,8 @@ def create_structure(part, halves, p, nx):
         center = max(-1000*p['semiSpanM']+t/2, min(1000*station, 1000*p['semiSpanM']-t/2))
         builder = part.Features.CreateBlockFeatureBuilder(nx.Features.Feature.Null)
         try:
-            builder.SetOriginAndLengths(nx.Point3d(-1.0, center-t/2, -height),
-                                        str(max_chord+2), str(t), str(2*height))
+            builder.SetOriginAndLengths(nx.Point3d(min_x-1.0, center-t/2, -height),
+                                        str(max_x-min_x+2), str(t), str(2*height))
             raw = builder.CommitFeature().GetBodies()[0]
         finally:
             builder.Destroy()
@@ -294,6 +304,10 @@ def build(project_path):
                   'sparWebCount': 4 if p['structureEnabled'] else 0,
                   'ribCount': len(rib_stations(p)) if p['structureEnabled'] else 0,
                   'referenceBodies': 1 if p['structureEnabled'] else 2,
+                  'quarterChordSweepDeg': 0.0,
+                  'rootQuarterChordXMm': 250*p['rootChordM'],
+                  'tipQuarterChordXMm': 1000*(leading_edge_offset(p['rootChordM'], p['tipChordM'])+.25*p['tipChordM']),
+                  'tipLeadingEdgeOffsetMm': 1000*leading_edge_offset(p['rootChordM'], p['tipChordM']),
                   'notes': 'Separate solid webs and full-profile ribs; overlapping joints; hidden reference envelope. No skin, flanges, mass or stiffness extraction.'
                            if p['structureEnabled'] else 'Two separate solid half-wings; no structure.'}
         with open(output + '.json', 'w') as stream:

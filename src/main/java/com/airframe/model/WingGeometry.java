@@ -1,6 +1,6 @@
 package com.airframe.model;
 
-/** Symmetric, unswept trapezoidal planform. Separate from the equivalent beam stiffness. */
+/** Symmetric trapezoid, aligned at zero quarter-chord sweep by CAD and UI. Separate from beam stiffness. */
 public record WingGeometry(double semiSpanM, double rootChordM, double tipChordM) {
     public WingGeometry {
         for (double value : new double[]{semiSpanM, rootChordM, tipChordM}) {

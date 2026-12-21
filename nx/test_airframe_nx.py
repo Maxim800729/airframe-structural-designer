@@ -1,6 +1,6 @@
 import math
 import unittest
-from airframe_nx import parameters_from_project, section_points, half_thickness, rib_stations, spar_sections
+from airframe_nx import parameters_from_project, section_points, half_thickness, rib_stations, spar_sections, leading_edge_offset
 
 
 class ExchangeTests(unittest.TestCase):
@@ -64,12 +64,26 @@ class ExchangeTests(unittest.TestCase):
         p = parameters_from_project(self.project())
         front = spar_sections(p, .65, 1)
         left = spar_sections(p, .65, -1)
-        slope = .65 * (p['tipChordM']-p['rootChordM'])/p['semiSpanM']
+        slope = (.65-.25) * (p['tipChordM']-p['rootChordM'])/p['semiSpanM']
         width = front[0][1][0] - front[0][0][0]
         self.assertAlmostEqual(5, width / math.sqrt(1+slope*slope), places=10)
         for right_points, left_points in zip(front,left):
             for a,b in zip(right_points,left_points):
                 self.assertEqual((a[0],-a[1],a[2]), b)
+
+    def test_zero_quarter_chord_sweep_for_taper_and_reverse_taper(self):
+        for root, tip in [(1.8, .9), (.9, 1.8), (1.8, 1.8)]:
+            for chord, y in [(root, 0), (tip, 6), (tip, -6)]:
+                offset = leading_edge_offset(root, chord)
+                upper, lower = section_points(chord, y, .12, leading_edge_m=offset)
+                self.assertAlmostEqual(250*root, upper[0][0]+.25*(upper[-1][0]-upper[0][0]))
+                self.assertEqual(upper[0], lower[-1])
+                self.assertEqual(upper[-1], lower[0])
+                p = parameters_from_project(self.project())
+                p.update(rootChordM=root, tipChordM=tip)
+                sections = spar_sections(p, .25, 1)
+                centers = [(s[0][0]+s[1][0])/2 for s in sections]
+                self.assertAlmostEqual(centers[0], centers[1])
 
     def test_structure_rejects_bad_spacing_crossed_spars_and_oversized_walls(self):
         for changes in [{'frontSparRatio': .8}, {'ribSpacingM': .01}, {'sparThicknessM': .05},

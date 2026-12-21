@@ -143,27 +143,29 @@ function drawPlanform(fraction) {
   const left = 380 - semiSpan, right = 380 + semiSpan;
   const rootHeight = g.rootChordM * scale;
   const tipHeight = g.tipChordM * scale;
+  const tipOffset = .25 * (rootHeight - tipHeight);
+  const rootLead = 45 - Math.min(0, tipOffset), tipLead = rootLead + tipOffset;
   let ribs = '';
   if (result.structure?.parameters.enabled) {
     for (const station of result.structure.ribStationsM) {
       const f = Math.abs(station) / g.semiSpanM;
       const x = 380 + station / g.semiSpanM * semiSpan;
-      ribs += `<line x1="${x}" y1="45" x2="${x}" y2="${45 + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".7"/>`;
+      ribs += `<line x1="${x}" y1="${rootLead + f*tipOffset}" x2="${x}" y2="${rootLead + f*tipOffset + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".7"/>`;
     }
     for (const ratio of [result.structure.parameters.frontSparRatio, result.structure.parameters.rearSparRatio]) {
-      ribs += `<path d="M${left} ${45 + tipHeight*ratio}L380 ${45 + rootHeight*ratio}L${right} ${45 + tipHeight*ratio}" fill="none" stroke="#bf8035" stroke-width="2"/>`;
+      ribs += `<path d="M${left} ${tipLead + tipHeight*ratio}L380 ${rootLead + rootHeight*ratio}L${right} ${tipLead + tipHeight*ratio}" fill="none" stroke="#bf8035" stroke-width="2"/>`;
     }
   }
   const stationX = 380 + semiSpan * fraction;
   const stationHeight = rootHeight + fraction * (tipHeight - rootHeight);
   const svg = $('planform');
-  svg.setAttribute('aria-label', `Symmetric trapezoidal wing, full span ${format(g.fullSpanM)} metres, selected station ${format(fraction * g.semiSpanM)} metres from root. Planform display only.`);
+  svg.setAttribute('aria-label', `Symmetric trapezoidal wing, full span ${format(g.fullSpanM)} metres, selected station ${format(fraction * g.semiSpanM)} metres from root. Quarter-chord sweep zero degrees. Planform display only.`);
   svg.innerHTML = `<defs><linearGradient id="wing-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e3df" stop-opacity=".65"/><stop offset="1" stop-color="#dcefeb" stop-opacity=".55"/></linearGradient></defs>
-    <path d="M${left} 45H${right}V${45 + tipHeight}L380 ${45 + rootHeight} ${left} ${45 + tipHeight}Z" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
-    ${ribs}<line x1="380" x2="380" y1="31" y2="${59 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
+    <path d="M${left} ${tipLead}L380 ${rootLead} ${right} ${tipLead}V${tipLead + tipHeight}L380 ${rootLead + rootHeight} ${left} ${tipLead + tipHeight}Z" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
+    <line x1="${left}" x2="${right}" y1="${rootLead + .25*rootHeight}" y2="${rootLead + .25*rootHeight}" stroke="#6279a6" stroke-dasharray="5 5"/><title>Quarter-chord sweep: 0 degrees</title>${ribs}<line x1="380" x2="380" y1="31" y2="${rootLead + 14 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
     <text x="380" y="23" text-anchor="middle" fill="#587684" font-size="12">ROOT / FIXED SUPPORT</text>
-    <line x1="${stationX}" x2="${stationX}" y1="42" y2="${48 + stationHeight}" stroke="#087e83" stroke-width="3"/>
-    <circle cx="${stationX}" cy="45" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
+    <line x1="${stationX}" x2="${stationX}" y1="${rootLead + fraction*tipOffset - 3}" y2="${rootLead + fraction*tipOffset + stationHeight + 3}" stroke="#087e83" stroke-width="3"/>
+    <circle cx="${stationX}" cy="${rootLead + fraction*tipOffset}" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
     <line x1="${left}" x2="${right}" y1="201" y2="201" stroke="#b2c5cf"/>
     <path d="M${left} 196v10M${right} 196v10" stroke="#a8bfca"/>
     <rect x="313" y="190" width="134" height="23" rx="4" fill="#f8fafb"/>
