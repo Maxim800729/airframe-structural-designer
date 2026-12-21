@@ -1,0 +1,218 @@
+const $ = (id) => document.getElementById(id);
+const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100 };
+const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4'];
+const inputForApi = { youngModulusPa: 'youngModulusGPa' };
+const form = $('analysis-form');
+let result = null;
+let parameters = null;
+let dirty = true;
+let controller;
+const format = (value, digits = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
+const compact = (value) => Math.abs(value) !== 0 && (Math.abs(value) < .001 || Math.abs(value) >= 1e5) ? value.toExponential(1) : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+
+function readInputs() {
+  const values = Object.fromEntries(inputNames.map(name => [name, $(name).valueAsNumber]));
+  if (!Object.values(values).every(Number.isFinite)) throw new Error('Enter a finite number in every field.');
+  return { semiSpanM: values.semiSpanM, rootChordM: values.rootChordM, tipChordM: values.tipChordM,
+    uniformLoadNPerM: values.uniformLoadNPerM, youngModulusPa: values.youngModulusGPa * 1e9,
+    secondMomentM4: values.secondMomentM4, intervals: 100 };
+}
+
+function fillInputs(values) {
+  for (const name of inputNames) {
+    const value = name === 'youngModulusGPa' ? values.youngModulusPa / 1e9 : values[name];
+    if (!Number.isFinite(value)) throw new Error('The project contains missing or invalid parameters.');
+    $(name).value = String(value);
+  }
+}
+
+function setDirty() {
+  dirty = true;
+  $('results').classList.add('is-dirty');
+  $('calculation-state').textContent = 'Parameters changed · recalculate to update';
+  $('calculation-state').classList.add('dirty');
+  $('export-json').disabled = $('export-csv').disabled = true;
+}
+
+function clearErrors() {
+  $('form-error').hidden = true;
+  for (const name of inputNames) $(name).removeAttribute('aria-invalid');
+}
+
+async function analyze() {
+  clearErrors();
+  if (!form.reportValidity()) return;
+  let request;
+  try { request = readInputs(); } catch (error) { showError(error.message); return; }
+  controller?.abort();
+  const active = new AbortController();
+  controller = active;
+  const timeout = setTimeout(() => active.abort(), 12000);
+  $('analyze-button').disabled = true;
+  for (const name of [...inputNames, 'reset-button', 'import-button']) $(name).disabled = true;
+  $('analyze-button').textContent = 'Calculating…';
+  $('results').setAttribute('aria-busy', 'true');
+  $('calculation-state').textContent = 'Calculating with the Java API…';
+  try {
+    const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal: active.signal });
+    const data = await response.json();
+    if (!response.ok) {
+      for (const field of Object.keys(data.errors || {})) $(inputForApi[field] || field)?.setAttribute('aria-invalid', 'true');
+      throw new Error(data.message || 'The server could not analyze these values.');
+    }
+    result = data;
+    parameters = request;
+    dirty = false;
+    $('results').classList.remove('is-dirty');
+    $('calculation-state').classList.remove('dirty');
+    $('calculation-state').textContent = `${data.sections.length} stations · analysis complete`;
+    $('api-status').textContent = 'Java API connected';
+    $('api-status').className = 'api-status connected';
+    $('export-json').disabled = $('export-csv').disabled = false;
+    $('station').disabled = false;
+    render();
+    try { localStorage.setItem('airframe.parameters.v1', JSON.stringify(request)); } catch { /* Optional local persistence. */ }
+  } catch (error) {
+    if (controller !== active) return;
+    showError(error.name === 'AbortError' ? 'The API did not respond in time. Check that the Java server is running.' : error.message);
+    $('calculation-state').textContent = 'Analysis not updated';
+    if (error instanceof TypeError || error.name === 'AbortError') {
+      $('api-status').textContent = 'Java API unavailable';
+      $('api-status').className = 'api-status offline';
+    }
+    setDirty();
+    $('calculation-state').textContent = 'Analysis failed · previous results are not current';
+  } finally {
+    clearTimeout(timeout);
+    if (controller === active) {
+      $('analyze-button').disabled = false;
+      for (const name of [...inputNames, 'reset-button', 'import-button']) $(name).disabled = false;
+      $('analyze-button').textContent = 'Analyze wing';
+      $('results').setAttribute('aria-busy', 'false');
+    }
+  }
+}
+
+function showError(message) { $('form-error').textContent = message; $('form-error').hidden = false; }
+
+function render() {
+  const { summary, geometry } = result;
+  $('root-shear').textContent = format(summary.rootShearN / 1000);
+  $('root-moment').textContent = format(summary.rootMomentNm / 1000);
+  $('tip-deflection').textContent = format(summary.tipDeflectionM * 1000);
+  $('wing-area').textContent = format(geometry.areaM2);
+  $('aspect-ratio').textContent = `Aspect ratio ${format(geometry.aspectRatio)}`;
+  $('full-span').textContent = `${format(geometry.fullSpanM)} m`;
+  $('taper-ratio').textContent = format(geometry.taperRatio, 3);
+  renderStation();
+}
+
+function renderStation() {
+  if (!result) return;
+  const fraction = Number($('station').value) / 100;
+  const index = Math.round(fraction * (result.sections.length - 1));
+  const section = result.sections[index];
+  $('station-position').textContent = `x = ${format(section.positionM)} m / ${format(result.beam.semiSpanM)} m`;
+  $('station').setAttribute('aria-valuetext', `${format(section.positionM)} metres from the root`);
+  $('station-shear').textContent = `${format(section.shearN / 1000)} kN`;
+  $('station-moment').textContent = `${format(section.bendingMomentNm / 1000)} kN·m`;
+  $('station-deflection').textContent = `${format(section.deflectionM * 1000)} mm`;
+  drawPlanform(fraction);
+  drawPlot('shear-plot', 'shearN', .001, '#248e96', index);
+  drawPlot('moment-plot', 'bendingMomentNm', .001, '#6477b8', index);
+  drawPlot('deflection-plot', 'deflectionM', 1000, '#168c73', index);
+}
+
+function drawPlanform(fraction) {
+  const g = result.geometry;
+  const scale = Math.min(628 / g.fullSpanM, 120 / Math.max(g.rootChordM, g.tipChordM));
+  const semiSpan = g.semiSpanM * scale;
+  const left = 380 - semiSpan, right = 380 + semiSpan;
+  const rootHeight = g.rootChordM * scale;
+  const tipHeight = g.tipChordM * scale;
+  let ribs = '';
+  for (const direction of [-1, 1]) for (let i = 1; i < 10; i++) {
+    const f = i / 10;
+    const x = 380 + direction * semiSpan * f;
+    ribs += `<line x1="${x}" y1="45" x2="${x}" y2="${45 + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".35"/>`;
+  }
+  const stationX = 380 + semiSpan * fraction;
+  const stationHeight = rootHeight + fraction * (tipHeight - rootHeight);
+  const svg = $('planform');
+  svg.setAttribute('aria-label', `Symmetric trapezoidal wing, full span ${format(g.fullSpanM)} metres, selected station ${format(fraction * g.semiSpanM)} metres from root. Planform display only.`);
+  svg.innerHTML = `<defs><linearGradient id="wing-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e3df" stop-opacity=".65"/><stop offset="1" stop-color="#dcefeb" stop-opacity=".55"/></linearGradient></defs>
+    <path d="M${left} 45H${right}V${45 + tipHeight}L380 ${45 + rootHeight} ${left} ${45 + tipHeight}Z" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
+    ${ribs}<line x1="380" x2="380" y1="31" y2="${59 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
+    <text x="380" y="23" text-anchor="middle" fill="#587684" font-size="12">ROOT / FIXED SUPPORT</text>
+    <line x1="${stationX}" x2="${stationX}" y1="42" y2="${48 + stationHeight}" stroke="#087e83" stroke-width="3"/>
+    <circle cx="${stationX}" cy="45" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
+    <line x1="${left}" x2="${right}" y1="201" y2="201" stroke="#b2c5cf"/>
+    <path d="M${left} 196v10M${right} 196v10" stroke="#a8bfca"/>
+    <rect x="313" y="190" width="134" height="23" rx="4" fill="#f8fafb"/>
+    <text x="380" y="206" text-anchor="middle" fill="#597984" font-size="13">${format(g.fullSpanM)} m full span</text>`;
+}
+
+function drawPlot(id, key, factor, color, index) {
+  const values = result.sections.map(s => s[key] * factor);
+  let low = Math.min(0, ...values), high = Math.max(0, ...values);
+  if (low === high) { low = -1; high = 1; }
+  else { const padding = (high - low) * .1; low -= padding; high += padding; }
+  const x = v => 49 + v / result.beam.semiSpanM * 293;
+  const y = v => 24 + (high - v) / (high - low) * 144;
+  const points = result.sections.map((s, i) => `${x(s.positionM)},${y(values[i])}`);
+  const selected = result.sections[index];
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const value = low + (high - low) * i / 4;
+    grid += `<line x1="49" x2="342" y1="${y(value)}" y2="${y(value)}" stroke="#e9eff2"/><text x="41" y="${y(value) + 4}" text-anchor="end" font-size="11" fill="#8296a1">${compact(value)}</text>`;
+  }
+  for (let i = 0; i <= 2; i++) {
+    const position = result.beam.semiSpanM * i / 2;
+    grid += `<text x="${x(position)}" y="190" text-anchor="middle" font-size="11" fill="#8296a1">${compact(position)}</text>`;
+  }
+  $(id).innerHTML = `${grid}<text x="342" y="205" text-anchor="end" font-size="10" fill="#8ba0aa">x / m</text>
+    <path d="M${x(0)},${y(0)} L${points.join(' L')} L${x(result.beam.semiSpanM)},${y(0)}Z" fill="${color}" fill-opacity=".07"/>
+    <line x1="49" x2="342" y1="${y(0)}" y2="${y(0)}" stroke="#bccdd5"/>
+    <polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linejoin="round"/>
+    <line x1="${x(selected.positionM)}" x2="${x(selected.positionM)}" y1="24" y2="168" stroke="${color}" stroke-dasharray="3 4" opacity=".55"/>
+    <circle cx="${x(selected.positionM)}" cy="${y(values[index])}" r="4" fill="${color}" stroke="white" stroke-width="2"/>`;
+}
+
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+form.addEventListener('submit', event => { event.preventDefault(); analyze(); });
+for (const name of inputNames) $(name).addEventListener('input', () => { clearErrors(); setDirty(); });
+$('station').addEventListener('input', renderStation);
+$('reset-button').addEventListener('click', () => { fillInputs(defaults); $('station').value = '50'; setDirty(); analyze(); });
+$('export-json').addEventListener('click', () => {
+  if (!result || dirty) return;
+  download('airframe-project.json', JSON.stringify({ type: 'airframe-project', schemaVersion: 1, units: 'SI', parameters, result }, null, 2), 'application/json');
+});
+$('export-csv').addEventListener('click', () => {
+  if (!result || dirty) return;
+  const rows = result.sections.map(s => [s.positionM, s.shearN, s.bendingMomentNm, s.deflectionM].join(','));
+  download('wing-response.csv', 'x_m,shear_N,bending_moment_Nm,deflection_m\n' + rows.join('\n') + '\n', 'text/csv;charset=utf-8');
+});
+$('import-button').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async event => {
+  const file = event.target.files[0]; if (!file) return;
+  try {
+    if (file.size > 128 * 1024) throw new Error('Choose a project JSON file smaller than 128 KB.');
+    const project = JSON.parse(await file.text());
+    if (project.type !== 'airframe-project' || project.schemaVersion !== 1 || project.units !== 'SI' || !project.parameters) throw new Error('This is not a supported Airframe project file (schema 1, SI units).');
+    const p = project.parameters;
+    for (const key of Object.keys(defaults)) if (!Number.isFinite(p[key])) throw new Error('The project contains missing or invalid parameters.');
+    fillInputs(p); setDirty(); await analyze();
+  } catch (error) { showError(error.message); }
+  finally { event.target.value = ''; }
+});
+
+try {
+  const saved = JSON.parse(localStorage.getItem('airframe.parameters.v1'));
+  if (saved && Object.keys(defaults).every(key => Number.isFinite(saved[key]))) fillInputs(saved);
+} catch { fillInputs(defaults); }
+analyze();

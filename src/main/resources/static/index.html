@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A Java-powered workbench for exploring wing geometry and cantilever beam response.">
+  <title>Airframe · Wing analysis</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e2c36'/%3E%3Cpath d='M10 40 31 16 54 40 32 32Z' fill='%235bdfc0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to analysis</a>
+  <aside class="rail" aria-label="Application navigation">
+    <a class="brand-symbol" href="#workspace" aria-label="Airframe home"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 28 20 8 36 28 20 22Z"/></svg></a>
+    <a class="rail-link active" href="#workspace" aria-label="Wing analysis"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5m0 14h18M6 15l4-5 4 3 6-8"/></svg></a>
+    <a class="rail-link" href="#model-notes" aria-label="Model assumptions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5Z M9 11h6M9 15h6M9 7h3"/></svg></a>
+    <span class="rail-bottom">ASD</span>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#workspace">AIRFRAME<span>Structural Designer</span></a>
+      <div class="topbar-right"><span class="api-status" id="api-status">Connecting to Java API</span><span class="version">v0.2</span></div>
+    </header>
+    <main id="workspace">
+      <div class="page-heading">
+        <div><p class="eyebrow">ENGINEERING WORKBENCH</p><h1>Wing analysis<span class="title-dot">.</span></h1><p class="subtitle">Shape the planform. Explore the structural response.</p></div>
+        <div class="page-actions"><button class="button secondary" id="import-button" type="button">Import project</button><button class="button secondary" id="export-json" type="button" disabled>Export JSON</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+      </div>
+      <div class="workspace-grid">
+        <section class="panel input-panel" aria-labelledby="input-title">
+          <div class="panel-heading"><div><p class="eyebrow">MODEL SETUP</p><h2 id="input-title">Parameters</h2></div><button id="reset-button" class="text-button" type="button">Reference case</button></div>
+          <form id="analysis-form">
+            <fieldset><legend><span class="field-icon">◇</span> Wing geometry</legend>
+              <label for="semiSpanM">Semi-span <span>L</span></label><div class="input-with-unit"><input id="semiSpanM" name="semiSpanM" type="number" value="5" min="0.001" max="10000" step="any" required><span>m</span></div>
+              <div class="field-pair"><div><label for="rootChordM">Root chord</label><div class="input-with-unit"><input id="rootChordM" name="rootChordM" type="number" value="1.8" min="0.001" max="1000" step="any" required><span>m</span></div></div><div><label for="tipChordM">Tip chord</label><div class="input-with-unit"><input id="tipChordM" name="tipChordM" type="number" value="0.9" min="0.001" max="1000" step="any" required><span>m</span></div></div></div>
+              <p class="field-note">Symmetric, unswept trapezoidal planform.</p>
+            </fieldset>
+            <fieldset><legend><span class="field-icon">↧</span> Load & stiffness</legend>
+              <label for="uniformLoadNPerM">Uniform load <span>q</span></label><div class="input-with-unit"><input id="uniformLoadNPerM" name="uniformLoadNPerM" type="number" value="1000" step="any" required><span>N/m</span></div>
+              <p class="field-note">A negative value reverses the load direction.</p>
+              <label for="youngModulusGPa">Young’s modulus <span>E</span></label><div class="input-with-unit"><input id="youngModulusGPa" name="youngModulusGPa" type="number" value="70" min="0.001" max="10000" step="any" required><span>GPa</span></div>
+              <label for="secondMomentM4">Second moment of area <span>I</span></label><div class="input-with-unit"><input id="secondMomentM4" name="secondMomentM4" type="number" value="0.00008" min="0.000000000001" max="1000" step="any" required><span>m⁴</span></div>
+            </fieldset>
+            <div class="error-message" id="form-error" role="alert" hidden></div>
+            <button type="submit" class="button primary" id="analyze-button">Analyze wing</button>
+            <p class="calculation-state" id="calculation-state" role="status" aria-live="polite">Ready to calculate</p>
+          </form>
+          <div class="model-tag"><span class="tag-mark">∿</span><div><strong>Equivalent beam model</strong><span>Fixed root · Free tip · Constant E·I</span></div></div>
+        </section>
+        <div class="results-column" id="results" aria-busy="false">
+          <div class="metrics" aria-label="Analysis summary">
+            <article class="metric-card"><p>ROOT SHEAR DEMAND</p><div><strong id="root-shear">—</strong><span>kN</span></div><small>Resultant of outboard load</small></article>
+            <article class="metric-card"><p>ROOT BENDING MOMENT</p><div><strong id="root-moment">—</strong><span>kN·m</span></div><small>Maximum along the semi-span</small></article>
+            <article class="metric-card accent"><p>TIP DEFLECTION</p><div><strong id="tip-deflection">—</strong><span>mm</span></div><small>Signed transverse displacement</small></article>
+            <article class="metric-card"><p>FULL WING AREA</p><div><strong id="wing-area">—</strong><span>m²</span></div><small id="aspect-ratio">Planform geometry</small></article>
+          </div>
+          <section class="panel planform-panel" aria-labelledby="planform-title">
+            <div class="panel-heading"><div><p class="eyebrow">GEOMETRY OVERVIEW</p><h2 id="planform-title">Wing planform</h2></div><span class="subtle-tag">Top view · metres</span></div>
+            <div class="planform-canvas"><svg id="planform" viewBox="0 0 760 240" role="img" aria-label="Wing planform will appear after analysis"><text x="380" y="120" text-anchor="middle" fill="#6b7b84" font-size="16">Calculate a model to view the wing planform.</text></svg></div>
+            <div class="geometry-strip"><div><span>Full span</span><strong id="full-span">—</strong></div><div><span>Taper ratio</span><strong id="taper-ratio">—</strong></div><div><span>Idealization</span><strong>Unswept trapezoid</strong></div><div class="strip-note">Chords describe the planform.<br>Beam stiffness is entered separately.</div></div>
+          </section>
+          <section class="panel response-panel" aria-labelledby="response-title">
+            <div class="panel-heading"><div><p class="eyebrow">STRUCTURAL RESPONSE</p><h2 id="response-title">Along the semi-span</h2></div><button class="text-button" id="export-csv" type="button" disabled>Download CSV</button></div>
+            <div class="charts-grid">
+              <article class="chart-card"><div class="chart-heading"><h3>Shear force</h3><span>kN</span></div><svg id="shear-plot" viewBox="0 0 360 210" role="img" aria-label="Shear force distribution"></svg></article>
+              <article class="chart-card"><div class="chart-heading"><h3>Bending moment</h3><span>kN·m</span></div><svg id="moment-plot" viewBox="0 0 360 210" role="img" aria-label="Bending moment distribution"></svg></article>
+              <article class="chart-card"><div class="chart-heading"><h3>Deflection</h3><span>mm</span></div><svg id="deflection-plot" viewBox="0 0 360 210" role="img" aria-label="Transverse deflection distribution"></svg></article>
+            </div>
+            <div class="station-control"><div><label for="station">Inspect a spanwise station</label><output id="station-position" for="station">x = — m</output></div><input id="station" type="range" min="0" max="100" value="50" step="1" disabled><div class="station-values"><span>Shear <strong id="station-shear">—</strong></span><span>Moment <strong id="station-moment">—</strong></span><span>Deflection <strong id="station-deflection">—</strong></span></div></div>
+          </section>
+          <section class="panel assumptions-panel" id="model-notes"><details><summary><span><strong>Know the model</strong><span>Assumptions, units & CAD integration</span></span><span class="details-chevron">⌄</span></summary><div class="assumption-content"><p>This is a linear-elastic, small-deflection Euler–Bernoulli beam under a static uniform load. The root is fixed and the tip is free. E and I are constant; torsion, buckling, fatigue and aeroelastic coupling are outside this model.</p><p><strong>Geometry and stiffness are independent.</strong> Chord dimensions control the planform and its area. They do not automatically change I or the applied load.</p><p><strong>JSON is an exchange file, not an NX part.</strong> It contains SI parameters for a future NX Open adapter. Automatic NX model generation is not implemented. This educational model does not assess airworthiness.</p></div></details></section>
+        </div>
+      </div>
+      <footer class="page-footer"><span>AIRFRAME / Engineering through code</span><span>Java 21 · Spring Boot · SI units</span></footer>
+    </main>
+  </div>
+</body>
+</html>

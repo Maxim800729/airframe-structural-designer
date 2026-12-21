@@ -1,0 +1,11 @@
+/target/
+/.idea/
+*.iml
+*.log
+/.DS_Store
+/.env
+/.env.*
+*.args
+*.zip
+/.vscode/
+/.mvn/.cache/

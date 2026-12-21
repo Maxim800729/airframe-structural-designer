@@ -1,0 +1,31 @@
+name: Java and container checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify engineering core and API
+        run: mvn -B -ntp verify
+      - name: Build container
+        run: docker build -t airframe:test .
+      - name: Smoke test container
+        shell: bash
+        run: |
+          docker run -d --name airframe-smoke -p 127.0.0.1:8080:8080 airframe:test
+          trap 'docker logs airframe-smoke; docker rm -f airframe-smoke' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8080/api/health; then
+              curl --fail --silent http://127.0.0.1:8080/ | grep -q 'Wing analysis'
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
