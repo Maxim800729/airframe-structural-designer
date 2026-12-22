@@ -79,7 +79,7 @@ def spar_sections(p, fraction, sign):
     half_width = 500 * p['sparThicknessM'] * math.sqrt(1 + slope * slope)
     profiles = []
     for y, chord in [(0.0, p['rootChordM']), (sign * p['semiSpanM'], p['tipChordM'])]:
-        x = 1000 * (leading_edge_offset(p['rootChordM'], chord) + fraction * chord)
+        x = -1000 * (leading_edge_offset(p['rootChordM'], chord) + fraction * chord)
         h = 1000 * chord * p['thicknessRatio']
         profiles.append([(x-half_width, 1000*y, -h), (x+half_width, 1000*y, -h),
                          (x+half_width, 1000*y, h), (x-half_width, 1000*y, h)])
@@ -99,11 +99,11 @@ def leading_edge_offset(root_chord_m, chord_m):
 
 
 def section_points(chord_m, span_m, ratio, intervals=80, leading_edge_m=0.0):
-    """X: chord aft, Y: span right, Z: up; convert SI metres to mm."""
+    """+X: forward/flight, Y: span, Z: up; chord runs along -X; SI to mm."""
     upper = []
     for i in range(intervals + 1):
         x = (1 - math.cos(math.pi * i / intervals)) / 2
-        upper.append((1000.0 * (leading_edge_m + chord_m * x), 1000.0 * span_m,
+        upper.append((-1000.0 * (leading_edge_m + chord_m * x), 1000.0 * span_m,
                       1000.0 * chord_m * half_thickness(x, ratio)))
     lower = [(x, y, -z) for x, y, z in reversed(upper)]
     return upper, lower
@@ -218,8 +218,8 @@ def create_structure(part, halves, p, nx):
             components.append((body, name, None))
     max_chord = 1000 * max(p['rootChordM'], p['tipChordM'])
     tip_offset = 1000 * leading_edge_offset(p['rootChordM'], p['tipChordM'])
-    min_x = min(0.0, tip_offset)
-    max_x = max(1000*p['rootChordM'], tip_offset+1000*p['tipChordM'])
+    min_x = -max(1000*p['rootChordM'], tip_offset+1000*p['tipChordM'])
+    max_x = -min(0.0, tip_offset)
     height = max_chord * p['thicknessRatio']
     t = 1000 * p['ribThicknessM']
     for i, station in enumerate(rib_stations(p)):
@@ -305,9 +305,10 @@ def build(project_path):
                   'ribCount': len(rib_stations(p)) if p['structureEnabled'] else 0,
                   'referenceBodies': 1 if p['structureEnabled'] else 2,
                   'quarterChordSweepDeg': 0.0,
-                  'rootQuarterChordXMm': 250*p['rootChordM'],
-                  'tipQuarterChordXMm': 1000*(leading_edge_offset(p['rootChordM'], p['tipChordM'])+.25*p['tipChordM']),
-                  'tipLeadingEdgeOffsetMm': 1000*leading_edge_offset(p['rootChordM'], p['tipChordM']),
+                  'rootQuarterChordXMm': -250*p['rootChordM'],
+                  'tipQuarterChordXMm': -1000*(leading_edge_offset(p['rootChordM'], p['tipChordM'])+.25*p['tipChordM']),
+                  'tipLeadingEdgeOffsetMm': -1000*leading_edge_offset(p['rootChordM'], p['tipChordM']),
+                  'flightDirection': '+X',
                   'notes': 'Separate solid webs and full-profile ribs; overlapping joints; hidden reference envelope. No skin, flanges, mass or stiffness extraction.'
                            if p['structureEnabled'] else 'Two separate solid half-wings; no structure.'}
         with open(output + '.json', 'w') as stream:

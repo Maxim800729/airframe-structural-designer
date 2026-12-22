@@ -11,7 +11,7 @@ class ExchangeTests(unittest.TestCase):
     def test_units_and_symmetric_closed_contour(self):
         upper, lower = section_points(1.8, 5, .12)
         self.assertEqual((0, 5000, 0), upper[0])
-        self.assertEqual((1800, 5000, 0), upper[-1])
+        self.assertEqual((-1800, 5000, 0), upper[-1])
         self.assertEqual(upper[-1], lower[0])
         self.assertEqual(upper[0], lower[-1])
         self.assertAlmostEqual(216, 2 * max(p[2] for p in upper), delta=.2)
@@ -76,7 +76,7 @@ class ExchangeTests(unittest.TestCase):
             for chord, y in [(root, 0), (tip, 6), (tip, -6)]:
                 offset = leading_edge_offset(root, chord)
                 upper, lower = section_points(chord, y, .12, leading_edge_m=offset)
-                self.assertAlmostEqual(250*root, upper[0][0]+.25*(upper[-1][0]-upper[0][0]))
+                self.assertAlmostEqual(-250*root, upper[0][0]+.25*(upper[-1][0]-upper[0][0]))
                 self.assertEqual(upper[0], lower[-1])
                 self.assertEqual(upper[-1], lower[0])
                 p = parameters_from_project(self.project())
@@ -84,6 +84,16 @@ class ExchangeTests(unittest.TestCase):
                 sections = spar_sections(p, .25, 1)
                 centers = [(s[0][0]+s[1][0])/2 for s in sections]
                 self.assertAlmostEqual(centers[0], centers[1])
+
+    def test_nose_is_forward_and_front_spar_is_closer_to_nose(self):
+        p = parameters_from_project(self.project())
+        for chord in [p['rootChordM'], p['tipChordM']]:
+            upper, lower = section_points(chord, 0, .12, leading_edge_m=leading_edge_offset(p['rootChordM'], chord))
+            self.assertGreater(upper[0][0], upper[-1][0])
+        front = spar_sections(p, p['frontSparRatio'], 1)
+        rear = spar_sections(p, p['rearSparRatio'], 1)
+        for f, r in zip(front, rear):
+            self.assertGreater((f[0][0]+f[1][0])/2, (r[0][0]+r[1][0])/2)
 
     def test_structure_rejects_bad_spacing_crossed_spars_and_oversized_walls(self):
         for changes in [{'frontSparRatio': .8}, {'ribSpacingM': .01}, {'sparThicknessM': .05},

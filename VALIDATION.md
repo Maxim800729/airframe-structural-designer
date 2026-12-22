@@ -1,5 +1,10 @@
 # Validation of milestone 0.2
 
+## Forward-facing orientation
+
+- Rebuilt the full structure in NX 12 with the noses facing +X and trailing edges toward -X, matching the user's chosen view. Quarter-chord X is -450 mm at root and tips; zero quarter-chord sweep is preserved.
+- Ten Python tests passed inside NX, including forward nose orientation, front spar ahead of rear spar, section symmetry, wall thickness and quarter-chord alignment. Saved part contains 25 ribs, 4 web bodies and 1 hidden envelope.
+
 ## Zero quarter-chord sweep
 
 - NX 12 rebuilt the 12 m structure after shifting both tip sections aft by 225 mm. Reference quarter-chord X is 450 mm at root and both tips; declared quarter-chord sweep is 0 degrees. The part saved with 4 web solids, 25 rib solids and a hidden reference envelope; solid extents and all 5 mm rib thicknesses passed the journal checks.
