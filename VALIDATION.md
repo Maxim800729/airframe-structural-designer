@@ -1,5 +1,11 @@
 # Validation of milestone 0.2
 
+## Trailing-edge kink variant
+
+- NX 12 built and saved the 12 m structure using separate inner/outer panel lofts joined at Y=±1500 mm. The reference sections have chords 2400 mm, 1638.958627 mm and 900 mm at root, kink and tip. Root and kink trailing-edge X both equal -2400 mm; the leading edge stays straight. Outer quarter-chord sweep is 25 degrees; the inner quarter-chord sweep differs.
+- Fourteen Python tests passed inside NX, including straight leading edge, unswept inner trailing edge, sharp planform slope change, invalid kink rejection, continuous spar centerlines, mirrored panels and 5 mm web normal thickness on each panel. All component solid/extent and 5 mm rib thickness checks passed; 25 ribs, 4 spar web bodies and 1 hidden envelope were saved.
+- Kink geometry is configured in the NX example JSON. The existing browser/API remains the zero-sweep trapezoid.
+
 ## Swept NX variant
 
 - NX 12 built and saved the 12 m span, 2.4/0.9 m chord variant at 25 degrees aft quarter-chord sweep. Nominal quarter-chord X is -600 mm at root and -3397.845949 mm at either tip (aft displacement 2797.845949 mm).

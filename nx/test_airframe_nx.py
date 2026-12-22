@@ -1,6 +1,6 @@
 import math
 import unittest
-from airframe_nx import parameters_from_project, section_points, half_thickness, rib_stations, spar_sections, leading_edge_offset
+from airframe_nx import parameters_from_project, section_points, half_thickness, rib_stations, spar_sections, leading_edge_offset, planform_sections
 
 
 class ExchangeTests(unittest.TestCase):
@@ -114,6 +114,50 @@ class ExchangeTests(unittest.TestCase):
             project['parameters']['quarterChordSweepDeg'] = bad
             with self.assertRaises(ValueError):
                 parameters_from_project(project)
+
+    def test_kink_has_straight_le_unswept_inner_te_and_25_degree_outer_quarter(self):
+        project = self.project()
+        project['parameters'].update(semiSpanM=6, rootChordM=2.4, tipChordM=.9,
+                                     quarterChordSweepDeg=25, trailingEdgeKinkSpanM=1.5)
+        p = parameters_from_project(project)
+        a, b, c = planform_sections(p)
+        self.assertEqual((0, 1.5, 6), (a[0], b[0], c[0]))
+        self.assertAlmostEqual(a[1]+a[2], b[1]+b[2])
+        self.assertAlmostEqual(b[2]/b[0], c[2]/c[0])
+        quarter_slope = ((c[2]+.25*c[1])-(b[2]+.25*b[1]))/(c[0]-b[0])
+        self.assertAlmostEqual(25, math.degrees(math.atan(quarter_slope)))
+        self.assertGreater((c[2]+c[1]-b[2]-b[1])/(c[0]-b[0]), .1)
+        self.assertTrue(.9 < b[1] < 2.4)
+
+    def test_kink_webs_join_and_keep_normal_thickness_on_both_panels(self):
+        p = parameters_from_project(self.project())
+        p.update(semiSpanM=6, rootChordM=2.4, tipChordM=.9, quarterChordSweepDeg=25, trailingEdgeKinkSpanM=1.5)
+        for fraction in [.2, .65]:
+            previous = None
+            for index in [0, 1]:
+                right, left = spar_sections(p, fraction, 1, index), spar_sections(p, fraction, -1, index)
+                centers = [(s[0][0]+s[1][0])/2 for s in right]
+                slope = (centers[1]-centers[0])/(right[1][0][1]-right[0][0][1])
+                self.assertAlmostEqual(5, (right[0][1][0]-right[0][0][0])/math.sqrt(1+slope*slope))
+                if previous is not None:
+                    self.assertAlmostEqual(previous, centers[0])
+                previous = centers[1]
+                for rp, lp in zip(right, left):
+                    for r, l in zip(rp, lp):
+                        self.assertEqual((r[0], -r[1], r[2]), l)
+
+    def test_kink_rejects_bad_station_and_negative_chord(self):
+        self.assertEqual(0, parameters_from_project(self.project())['trailingEdgeKinkSpanM'])
+        for kink in [True, '1.5', -.1, 5, float('nan')]:
+            project = self.project()
+            project['parameters']['trailingEdgeKinkSpanM'] = kink
+            with self.assertRaises(ValueError):
+                parameters_from_project(project)
+        project = self.project()
+        project['parameters'].update(semiSpanM=6, rootChordM=.1, tipChordM=.1,
+                                     quarterChordSweepDeg=45, trailingEdgeKinkSpanM=5.9)
+        with self.assertRaises(ValueError):
+            parameters_from_project(project)
 
     def test_structure_rejects_bad_spacing_crossed_spars_and_oversized_walls(self):
         for changes in [{'frontSparRatio': .8}, {'ribSpacingM': .01}, {'sparThicknessM': .05},
