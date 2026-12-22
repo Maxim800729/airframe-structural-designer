@@ -1,5 +1,11 @@
 # Validation of milestone 0.2
 
+## Swept NX variant
+
+- NX 12 built and saved the 12 m span, 2.4/0.9 m chord variant at 25 degrees aft quarter-chord sweep. Nominal quarter-chord X is -600 mm at root and -3397.845949 mm at either tip (aft displacement 2797.845949 mm).
+- Eleven Python tests passed inside NX, including swept section placement, symmetry, normal web thickness, and rejection of invalid sweep inputs. All 25 rib thickness checks and component solid/extent checks passed; 4 webs, 25 ribs and 1 hidden envelope were saved.
+- Swept CAD uses optional NX project parameter `quarterChordSweepDeg`; the existing web/API planform remains at zero sweep. `chordwiseExtentMm` reports the swept bounding-box extent; `maxChordMm` records the maximum nominal section chord.
+
 ## Forward-facing orientation
 
 - Rebuilt the full structure in NX 12 with the noses facing +X and trailing edges toward -X, matching the user's chosen view. Quarter-chord X is -450 mm at root and tips; zero quarter-chord sweep is preserved.

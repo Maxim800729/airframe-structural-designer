@@ -25,8 +25,9 @@ def parameters_from_project(project):
     for key, low, high in [('semiSpanM', .001, 10000),
                            ('rootChordM', .001, 1000),
                            ('tipChordM', .001, 1000),
-                           ('thicknessRatio', .06, .24)]:
-        value = raw.get(key, .12 if key == 'thicknessRatio' else None)
+                           ('thicknessRatio', .06, .24),
+                           ('quarterChordSweepDeg', -45, 45)]:
+        value = raw.get(key, .12 if key == 'thicknessRatio' else 0.0 if key == 'quarterChordSweepDeg' else None)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(key + ' must be a number.')
         if math.isnan(value) or math.isinf(value) or not low <= value <= high:
@@ -75,11 +76,12 @@ def rib_stations(p):
 
 def spar_sections(p, fraction, sign):
     # X-width accounts for web sweep, so thickness normal to the web is prescribed.
-    slope = (fraction - .25) * (p['tipChordM'] - p['rootChordM']) / p['semiSpanM']
+    sweep = p.get('quarterChordSweepDeg', 0.0)
+    slope = math.tan(math.radians(sweep)) + (fraction - .25) * (p['tipChordM'] - p['rootChordM']) / p['semiSpanM']
     half_width = 500 * p['sparThicknessM'] * math.sqrt(1 + slope * slope)
     profiles = []
     for y, chord in [(0.0, p['rootChordM']), (sign * p['semiSpanM'], p['tipChordM'])]:
-        x = -1000 * (leading_edge_offset(p['rootChordM'], chord) + fraction * chord)
+        x = -1000 * (leading_edge_offset(p['rootChordM'], chord, y, sweep) + fraction * chord)
         h = 1000 * chord * p['thicknessRatio']
         profiles.append([(x-half_width, 1000*y, -h), (x+half_width, 1000*y, -h),
                          (x+half_width, 1000*y, h), (x-half_width, 1000*y, h)])
@@ -93,9 +95,9 @@ def half_thickness(x, ratio):
                         + .2843 * x*x*x - .1036 * x*x*x*x)
 
 
-def leading_edge_offset(root_chord_m, chord_m):
-    """Keep X at quarter chord constant across the span (zero c/4 sweep)."""
-    return .25 * (root_chord_m - chord_m)
+def leading_edge_offset(root_chord_m, chord_m, span_m=0.0, sweep_deg=0.0):
+    """Aft offset; positive quarter-chord sweep moves tips toward -X."""
+    return .25 * (root_chord_m - chord_m) + abs(span_m) * math.tan(math.radians(sweep_deg))
 
 
 def section_points(chord_m, span_m, ratio, intervals=80, leading_edge_m=0.0):
@@ -128,12 +130,12 @@ def create_spline(part, coordinates, nx):
         builder.Destroy()
 
 
-def create_half(part, span_m, root_m, tip_m, ratio, name, nx):
+def create_half(part, span_m, root_m, tip_m, ratio, name, nx, sweep_deg=0.0):
     import NXOpen.Features
     profiles = []
     for span, chord in [(0, root_m), (span_m, tip_m)]:
         upper, lower = section_points(chord, span, ratio,
-                                      leading_edge_m=leading_edge_offset(root_m, chord))
+                                      leading_edge_m=leading_edge_offset(root_m, chord, span, sweep_deg))
         pair = [create_spline(part, upper, nx), create_spline(part, lower, nx)]
         profiles.append((pair, upper[20]))
     return loft_curves(part, profiles, name, nx)
@@ -217,7 +219,7 @@ def create_structure(part, halves, p, nx):
             body.RedisplayObject()
             components.append((body, name, None))
     max_chord = 1000 * max(p['rootChordM'], p['tipChordM'])
-    tip_offset = 1000 * leading_edge_offset(p['rootChordM'], p['tipChordM'])
+    tip_offset = 1000 * leading_edge_offset(p['rootChordM'], p['tipChordM'], p['semiSpanM'], p['quarterChordSweepDeg'])
     min_x = -max(1000*p['rootChordM'], tip_offset+1000*p['tipChordM'])
     max_x = -min(0.0, tip_offset)
     height = max_chord * p['thicknessRatio']
@@ -266,7 +268,7 @@ def build(project_path):
     mark = session.SetUndoMark(nx.Session.MarkVisibility.Visible, 'Build Airframe wing')
     try:
         bodies = [create_half(part, sign * p['semiSpanM'], p['rootChordM'],
-                              p['tipChordM'], p['thicknessRatio'], name, nx)
+                              p['tipChordM'], p['thicknessRatio'], name, nx, p['quarterChordSweepDeg'])
                   for sign, name in [(1, 'Airframe_Right'), (-1, 'Airframe_Left')]]
         uf = nx.UF.UFSession.GetUFSession()
         boxes = [list(uf.ModlGeneral.AskBoundingBox(body.Tag)) for body in bodies]
@@ -274,7 +276,8 @@ def build(project_path):
         full_span_mm = max(b[4] for b in boxes) - min(b[1] for b in boxes)
         chord_mm = max(b[3] for b in boxes) - min(b[0] for b in boxes)
         expected_span = 2000 * p['semiSpanM']
-        expected_chord = 1000 * max(p['rootChordM'], p['tipChordM'])
+        tip_offset_mm = 1000*leading_edge_offset(p['rootChordM'], p['tipChordM'], p['semiSpanM'], p['quarterChordSweepDeg'])
+        expected_chord = max(1000*p['rootChordM'], tip_offset_mm+1000*p['tipChordM']) - min(0.0, tip_offset_mm)
         if abs(full_span_mm - expected_span) > max(.1, expected_span * .001):
             raise RuntimeError('NX bounding-box span does not match the project.')
         if abs(chord_mm - expected_chord) > max(.1, expected_chord * .001):
@@ -298,23 +301,24 @@ def build(project_path):
         status = part.Save(nx.BasePart.SaveComponents.TrueValue, nx.BasePart.CloseAfterSave.FalseValue)
         status.Dispose()
         report = {'partPath': output, 'partUnits': 'mm', 'solidBodies': len(list(part.Bodies)),
-                  'parametersSI': p, 'fullSpanMm': full_span_mm, 'maxChordMm': chord_mm,
+                  'parametersSI': p, 'fullSpanMm': full_span_mm,
+                  'maxChordMm': 1000*max(p['rootChordM'], p['tipChordM']), 'chordwiseExtentMm': chord_mm,
                   'boundingBoxesMm': boxes, 'profile': 'NACA00 closed trailing edge',
                   'structureComponents': component_report,
                   'sparWebCount': 4 if p['structureEnabled'] else 0,
                   'ribCount': len(rib_stations(p)) if p['structureEnabled'] else 0,
                   'referenceBodies': 1 if p['structureEnabled'] else 2,
-                  'quarterChordSweepDeg': 0.0,
+                  'quarterChordSweepDeg': p['quarterChordSweepDeg'],
                   'rootQuarterChordXMm': -250*p['rootChordM'],
-                  'tipQuarterChordXMm': -1000*(leading_edge_offset(p['rootChordM'], p['tipChordM'])+.25*p['tipChordM']),
-                  'tipLeadingEdgeOffsetMm': -1000*leading_edge_offset(p['rootChordM'], p['tipChordM']),
+                  'tipQuarterChordXMm': -tip_offset_mm-250*p['tipChordM'],
+                  'tipLeadingEdgeOffsetMm': -tip_offset_mm,
                   'flightDirection': '+X',
                   'notes': 'Separate solid webs and full-profile ribs; overlapping joints; hidden reference envelope. No skin, flanges, mass or stiffness extraction.'
                            if p['structureEnabled'] else 'Two separate solid half-wings; no structure.'}
         with open(output + '.json', 'w') as stream:
             json.dump(report, stream, indent=2)
         listing.WriteLine('AIRFRAME: model created and saved. Spar webs: %s; ribs: %s.' % (report['sparWebCount'], report['ribCount']))
-        listing.WriteLine('Full span: %.3f mm; max chord: %.3f mm' % (full_span_mm, chord_mm))
+        listing.WriteLine('Full span: %.3f mm; max chord: %.3f mm; quarter-chord sweep: %.3f deg' % (full_span_mm, report['maxChordMm'], p['quarterChordSweepDeg']))
         listing.WriteLine(output)
         return report
     except Exception:

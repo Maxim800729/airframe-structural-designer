@@ -1,0 +1,22 @@
+{
+  "type": "airframe-project",
+  "schemaVersion": 1,
+  "units": "SI",
+  "parameters": {
+    "semiSpanM": 6,
+    "rootChordM": 2.4,
+    "tipChordM": 0.9,
+    "uniformLoadNPerM": 1000,
+    "youngModulusPa": 70000000000,
+    "secondMomentM4": 8E-05,
+    "thicknessRatio": 0.12,
+    "intervals": 100,
+    "ribSpacingM": 0.5,
+    "rearSparRatio": 0.65,
+    "sparThicknessM": 0.005,
+    "structureEnabled": true,
+    "frontSparRatio": 0.2,
+    "ribThicknessM": 0.005,
+    "quarterChordSweepDeg": 25
+  }
+}

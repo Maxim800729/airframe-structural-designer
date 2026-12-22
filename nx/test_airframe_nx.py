@@ -95,6 +95,26 @@ class ExchangeTests(unittest.TestCase):
         for f, r in zip(front, rear):
             self.assertGreater((f[0][0]+f[1][0])/2, (r[0][0]+r[1][0])/2)
 
+    def test_swept_wing_quarter_chord_and_normal_web_thickness(self):
+        project = self.project()
+        project['parameters'].update(semiSpanM=6, rootChordM=2.4, tipChordM=.9, quarterChordSweepDeg=25)
+        p = parameters_from_project(project)
+        expected_shift = 6*math.tan(math.radians(25))
+        for sign in [-1, 1]:
+            offset = leading_edge_offset(2.4, .9, sign*6, 25)
+            upper, _ = section_points(.9, sign*6, .12, leading_edge_m=offset)
+            quarter_x = upper[0][0]+.25*(upper[-1][0]-upper[0][0])
+            self.assertAlmostEqual(expected_shift, (-quarter_x-600)/1000)
+            web = spar_sections(p, .65, sign)
+            centers = [(s[0][0]+s[1][0])/2 for s in web]
+            slope = (centers[1]-centers[0])/6000
+            width = web[0][1][0]-web[0][0][0]
+            self.assertAlmostEqual(5, width/math.sqrt(1+slope*slope))
+        for bad in [True, '25', float('nan'), 46, -46]:
+            project['parameters']['quarterChordSweepDeg'] = bad
+            with self.assertRaises(ValueError):
+                parameters_from_project(project)
+
     def test_structure_rejects_bad_spacing_crossed_spars_and_oversized_walls(self):
         for changes in [{'frontSparRatio': .8}, {'ribSpacingM': .01}, {'sparThicknessM': .05},
                         {'ribSpacingM': .05, 'semiSpanM': 100}, {'structureEnabled': 'yes'}]:
