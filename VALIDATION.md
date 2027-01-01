@@ -1,5 +1,11 @@
 # Validation of milestone 0.2
 
+## Docker update using the packaged application
+
+- Added `run-docker-ready.cmd` and a Compose override that reuse the existing Airframe Java image and packaged JAR, avoiding Maven Central after the reported Surefire provider download timeout.
+- Combined Compose configuration validated successfully. The prepared JAR was inspected and contains the RU/EN translation module. Runtime settings inherit the existing loopback binding, non-root image user and read-only filesystem configuration.
+- The helper checks that the base image exists, disables pulls/build networking, and polls the translation resource before reporting success. Engine execution from this agent remains blocked by Windows pipe access; the user's local helper performs the update.
+
 ## Russian / English interface
 
 - Browser checked RU/EN switching, localized static labels, SVG annotations, units, decimal separators, assumptions and accessible labels. Input values and dirty/export-disabled state remained intact when switching languages. Russian preference survived page reload.

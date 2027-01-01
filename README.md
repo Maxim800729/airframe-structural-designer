@@ -32,6 +32,8 @@ docker compose down
 
 The multi-stage image runs Java 21 as a non-root user. Compose exposes the application on local port 8080, with a read-only container filesystem and temporary `/tmp`. NX runs separately on Windows.
 
+If Maven Central is unavailable during a local rebuild, Windows users with an existing `airframe-structural-designer:0.2.0` image can run `run-docker-ready.cmd`. It copies the already packaged `target/airframe-structural-designer-0.2.0-SNAPSHOT.jar` into a small local build context and reuses that image's Java runtime. It performs no Maven build or dependency download, preserves the Compose runtime restrictions and port, and verifies that `/i18n.js` is served before reporting success. This uses the packaged JAR as-is; rebuild the JAR when source changes. The standard Dockerfile and CI still build and verify from source.
+
 ## Interface and API
 
 - Planform with equal geometric scale on both axes; shear, moment and deflection plots.

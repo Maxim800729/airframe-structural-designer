@@ -1,0 +1,4 @@
+# Reuse the Java 21 runtime image already running on the user's computer.
+# No registry pull, Maven execution, or dependency download is needed.
+FROM airframe-structural-designer:0.2.0
+COPY --chown=airframe:airframe airframe.jar /app/airframe.jar
