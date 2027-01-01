@@ -1,3 +1,4 @@
+import { t, locale, setText, initLanguage, localizeValidation } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const structureDefaults = { structureEnabled: false, frontSparRatio: .20, rearSparRatio: .65, ribSpacingM: .5, sparThicknessM: .005, ribThicknessM: .005 };
 const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100, ...structureDefaults, structureEnabled: true };
@@ -11,8 +12,8 @@ let result = null;
 let parameters = null;
 let dirty = true;
 let controller;
-const format = (value, digits = 2) => new Intl.NumberFormat('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
-const compact = (value) => Math.abs(value) !== 0 && (Math.abs(value) < .001 || Math.abs(value) >= 1e5) ? value.toExponential(1) : new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
+const format = (value, digits = 2) => new Intl.NumberFormat(locale(), { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
+const compact = (value) => Math.abs(value) !== 0 && (Math.abs(value) < .001 || Math.abs(value) >= 1e5) ? value.toExponential(1) : new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(value);
 
 function readInputs() {
   const values = Object.fromEntries(inputNames.map(name => [name, $(name).valueAsNumber]));
@@ -34,7 +35,7 @@ function fillInputs(values) {
 function setDirty() {
   dirty = true;
   $('results').classList.add('is-dirty');
-  $('calculation-state').textContent = 'Parameters changed · recalculate to update';
+  setText('calculation-state', 'Parameters changed · recalculate to update');
   $('calculation-state').classList.add('dirty');
   $('export-json').disabled = $('export-csv').disabled = true;
 }
@@ -46,6 +47,7 @@ function clearErrors() {
 
 async function analyze() {
   clearErrors();
+  localizeValidation(form);
   if (!form.reportValidity()) return;
   let request;
   try { request = readInputs(); } catch (error) { showError(error.message); return; }
@@ -55,9 +57,9 @@ async function analyze() {
   const timeout = setTimeout(() => active.abort(), 12000);
   $('analyze-button').disabled = true;
   for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = true;
-  $('analyze-button').textContent = 'Calculating…';
+  setText('analyze-button', 'Calculating…');
   $('results').setAttribute('aria-busy', 'true');
-  $('calculation-state').textContent = 'Calculating with the Java API…';
+  setText('calculation-state', 'Calculating with the Java API…');
   try {
     const response = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal: active.signal });
     const data = await response.json();
@@ -70,8 +72,8 @@ async function analyze() {
     dirty = false;
     $('results').classList.remove('is-dirty');
     $('calculation-state').classList.remove('dirty');
-    $('calculation-state').textContent = `${data.sections.length} stations · analysis complete`;
-    $('api-status').textContent = 'Java API connected';
+    setText('calculation-state', '{count} stations · analysis complete', {count: data.sections.length});
+    setText('api-status', 'Java API connected');
     $('api-status').className = 'api-status connected';
     $('export-json').disabled = $('export-csv').disabled = false;
     $('station').disabled = false;
@@ -80,25 +82,25 @@ async function analyze() {
   } catch (error) {
     if (controller !== active) return;
     showError(error.name === 'AbortError' ? 'The API did not respond in time. Check that the Java server is running.' : error.message);
-    $('calculation-state').textContent = 'Analysis not updated';
+    setText('calculation-state', 'Analysis not updated');
     if (error instanceof TypeError || error.name === 'AbortError') {
-      $('api-status').textContent = 'Java API unavailable';
+      setText('api-status', 'Java API unavailable');
       $('api-status').className = 'api-status offline';
     }
     setDirty();
-    $('calculation-state').textContent = 'Analysis failed · previous results are not current';
+    setText('calculation-state', 'Analysis failed · previous results are not current');
   } finally {
     clearTimeout(timeout);
     if (controller === active) {
       $('analyze-button').disabled = false;
       for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = false;
-      $('analyze-button').textContent = 'Analyze wing';
+      setText('analyze-button', 'Analyze wing');
       $('results').setAttribute('aria-busy', 'false');
     }
   }
 }
 
-function showError(message) { $('form-error').textContent = message; $('form-error').hidden = false; }
+function showError(message) { setText('form-error', message); $('form-error').hidden = false; }
 
 function render() {
   const { summary, geometry } = result;
@@ -106,13 +108,13 @@ function render() {
   $('root-moment').textContent = format(summary.rootMomentNm / 1000);
   $('tip-deflection').textContent = format(summary.tipDeflectionM * 1000);
   $('wing-area').textContent = format(geometry.areaM2);
-  $('aspect-ratio').textContent = `Aspect ratio ${format(geometry.aspectRatio)}`;
-  $('full-span').textContent = `${format(geometry.fullSpanM)} m`;
+  setText('aspect-ratio', 'Aspect ratio {value}', {value: format(geometry.aspectRatio)});
+  $('full-span').textContent = `${format(geometry.fullSpanM)} ${t('m')}`;
   $('taper-ratio').textContent = format(geometry.taperRatio, 3);
   const structure = result.structure;
-  $('structure-summary').textContent = structure?.parameters.enabled
-    ? `NX structure: 4 spar webs · ${structure.ribStationsM.length} ribs · actual pitch ${format(structure.actualRibPitchM, 3)} m. Geometry only; I remains prescribed.`
-    : 'NX structure disabled · Wing envelope only';
+  structure?.parameters.enabled
+    ? setText('structure-summary', 'NX structure: 4 spar webs · {count} ribs · actual pitch {pitch} m. Geometry only; I remains prescribed.', {count: structure.ribStationsM.length, pitch: format(structure.actualRibPitchM, 3)})
+    : setText('structure-summary', 'NX structure disabled · Wing envelope only');
   if (!result.airfoil) throw new Error('Rebuild and restart the Java application to enable airfoil geometry.');
   const profile = result.airfoil;
   $('airfoil-label').textContent = `NACA 00xx · t/c = ${format(profile.thicknessRatio * 100)}%`;
@@ -125,11 +127,11 @@ function renderStation() {
   const fraction = Number($('station').value) / 100;
   const index = Math.round(fraction * (result.sections.length - 1));
   const section = result.sections[index];
-  $('station-position').textContent = `x = ${format(section.positionM)} m / ${format(result.beam.semiSpanM)} m`;
-  $('station').setAttribute('aria-valuetext', `${format(section.positionM)} metres from the root`);
-  $('station-shear').textContent = `${format(section.shearN / 1000)} kN`;
-  $('station-moment').textContent = `${format(section.bendingMomentNm / 1000)} kN·m`;
-  $('station-deflection').textContent = `${format(section.deflectionM * 1000)} mm`;
+  $('station-position').textContent = `x = ${format(section.positionM)} ${t('m')} / ${format(result.beam.semiSpanM)} ${t('m')}`;
+  $('station').setAttribute('aria-valuetext', t('{value} metres from the root', {value: format(section.positionM)}));
+  $('station-shear').textContent = `${format(section.shearN / 1000)} ${t('kN')}`;
+  $('station-moment').textContent = `${format(section.bendingMomentNm / 1000)} ${t('kN·m')}`;
+  $('station-deflection').textContent = `${format(section.deflectionM * 1000)} ${t('mm')}`;
   drawPlanform(fraction);
   drawPlot('shear-plot', 'shearN', .001, '#248e96', index);
   drawPlot('moment-plot', 'bendingMomentNm', .001, '#6477b8', index);
@@ -159,17 +161,17 @@ function drawPlanform(fraction) {
   const stationX = 380 + semiSpan * fraction;
   const stationHeight = rootHeight + fraction * (tipHeight - rootHeight);
   const svg = $('planform');
-  svg.setAttribute('aria-label', `Symmetric trapezoidal wing, full span ${format(g.fullSpanM)} metres, selected station ${format(fraction * g.semiSpanM)} metres from root. Quarter-chord sweep zero degrees. Planform display only.`);
+  svg.setAttribute('aria-label', t('Symmetric trapezoidal wing, full span {span} metres, selected station {station} metres from root. Quarter-chord sweep zero degrees. Planform display only.', {span: format(g.fullSpanM), station: format(fraction*g.semiSpanM)}));
   svg.innerHTML = `<defs><linearGradient id="wing-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e3df" stop-opacity=".65"/><stop offset="1" stop-color="#dcefeb" stop-opacity=".55"/></linearGradient></defs>
     <path d="M${left} ${tipLead}L380 ${rootLead} ${right} ${tipLead}V${tipLead + tipHeight}L380 ${rootLead + rootHeight} ${left} ${tipLead + tipHeight}Z" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
-    <line x1="${left}" x2="${right}" y1="${rootLead + .25*rootHeight}" y2="${rootLead + .25*rootHeight}" stroke="#6279a6" stroke-dasharray="5 5"/><title>Quarter-chord sweep: 0 degrees</title>${ribs}<line x1="380" x2="380" y1="31" y2="${rootLead + 14 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
-    <text x="380" y="23" text-anchor="middle" fill="#587684" font-size="12">ROOT / FIXED SUPPORT</text>
+    <line x1="${left}" x2="${right}" y1="${rootLead + .25*rootHeight}" y2="${rootLead + .25*rootHeight}" stroke="#6279a6" stroke-dasharray="5 5"/><title>${t('Quarter-chord sweep: 0 degrees')}</title>${ribs}<line x1="380" x2="380" y1="31" y2="${rootLead + 14 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
+    <text x="380" y="23" text-anchor="middle" fill="#587684" font-size="12">${t('ROOT / FIXED SUPPORT')}</text>
     <line x1="${stationX}" x2="${stationX}" y1="${rootLead + fraction*tipOffset - 3}" y2="${rootLead + fraction*tipOffset + stationHeight + 3}" stroke="#087e83" stroke-width="3"/>
     <circle cx="${stationX}" cy="${rootLead + fraction*tipOffset}" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
     <line x1="${left}" x2="${right}" y1="201" y2="201" stroke="#b2c5cf"/>
     <path d="M${left} 196v10M${right} 196v10" stroke="#a8bfca"/>
     <rect x="313" y="190" width="134" height="23" rx="4" fill="#f8fafb"/>
-    <text x="380" y="206" text-anchor="middle" fill="#597984" font-size="13">${format(g.fullSpanM)} m full span</text>`;
+    <text x="380" y="206" text-anchor="middle" fill="#597984" font-size="13">${t('{value} m full span', {value: format(g.fullSpanM)})}</text>`;
 }
 
 function drawPlot(id, key, factor, color, index) {
@@ -190,7 +192,7 @@ function drawPlot(id, key, factor, color, index) {
     const position = result.beam.semiSpanM * i / 2;
     grid += `<text x="${x(position)}" y="190" text-anchor="middle" font-size="11" fill="#8296a1">${compact(position)}</text>`;
   }
-  $(id).innerHTML = `${grid}<text x="342" y="205" text-anchor="end" font-size="10" fill="#8ba0aa">x / m</text>
+  $(id).innerHTML = `${grid}<text x="342" y="205" text-anchor="end" font-size="10" fill="#8ba0aa">${t('x / m')}</text>
     <path d="M${x(0)},${y(0)} L${points.join(' L')} L${x(result.beam.semiSpanM)},${y(0)}Z" fill="${color}" fill-opacity=".07"/>
     <line x1="49" x2="342" y1="${y(0)}" y2="${y(0)}" stroke="#bccdd5"/>
     <polyline points="${points.join(' ')}" fill="none" stroke="${color}" stroke-width="2.3" stroke-linejoin="round"/>
@@ -205,7 +207,7 @@ function download(name, content, type) {
 }
 
 form.addEventListener('submit', event => { event.preventDefault(); analyze(); });
-for (const name of inputNames) $(name).addEventListener('input', () => { clearErrors(); setDirty(); });
+for (const name of inputNames) $(name).addEventListener('input', () => { clearErrors(); localizeValidation(form); setDirty(); });
 $('structureEnabled').addEventListener('change', () => { clearErrors(); setDirty(); });
 $('station').addEventListener('input', renderStation);
 $('reset-button').addEventListener('click', () => { fillInputs(defaults); $('station').value = '50'; setDirty(); analyze(); });
@@ -223,7 +225,8 @@ $('import-file').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
   try {
     if (file.size > 128 * 1024) throw new Error('Choose a project JSON file smaller than 128 KB.');
-    const project = JSON.parse(await file.text());
+    let project;
+    try { project = JSON.parse(await file.text()); } catch { throw new Error('The file is not valid JSON.'); }
     if (project.type !== 'airframe-project' || project.schemaVersion !== 1 || project.units !== 'SI' || !project.parameters) throw new Error('This is not a supported Airframe project file (schema 1, SI units).');
     const p = supportedParameters(project.parameters);
     if (!validParameters(p)) throw new Error('The project contains missing or invalid parameters.');
@@ -239,4 +242,5 @@ try {
     if (validParameters(p)) fillInputs(p);
   }
 } catch { fillInputs(defaults); }
+initLanguage(() => { localizeValidation(form); if (result?.airfoil) render(); });
 analyze();

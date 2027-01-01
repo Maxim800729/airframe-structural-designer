@@ -1,5 +1,12 @@
 # Validation of milestone 0.2
 
+## Russian / English interface
+
+- Browser checked RU/EN switching, localized static labels, SVG annotations, units, decimal separators, assumptions and accessible labels. Input values and dirty/export-disabled state remained intact when switching languages. Russian preference survived page reload.
+- Required/range validation messages follow the selected language. A real HTTP error for crossed spars translated immediately between Russian and English without changing the invalid input or enabling exports.
+- Repackaged JAR started with Java 21 and served the new translation module and complete interface on port 8082. The reference result remained 13.95 mm (displayed as 13,95 in Russian), with 21 ribs. JSON download retained SI numbers and original exchange keys; no console errors/warnings or horizontal document overflow were observed at the desktop viewport.
+- Both JavaScript files passed syntax checks. Local Docker rebuild is blocked by Windows engine pipe access denial in this environment; the updated source and packaged JAR are ready, and `run-docker.cmd` rebuilds the user's running container.
+
 ## Trailing-edge kink variant
 
 - NX 12 built and saved the 12 m structure using separate inner/outer panel lofts joined at Y=±1500 mm. The reference sections have chords 2400 mm, 1638.958627 mm and 900 mm at root, kink and tip. Root and kink trailing-edge X both equal -2400 mm; the leading edge stays straight. Outer quarter-chord sweep is 25 degrees; the inner quarter-chord sweep differs.

@@ -36,6 +36,7 @@ The multi-stage image runs Java 21 as a non-root user. Compose exposes the appli
 
 - Planform with equal geometric scale on both axes; shear, moment and deflection plots.
 - Station slider, input validation, saved local parameters and reference case reset.
+- RU / EN interface switch, saved language preference, localized numbers, chart labels and validation messages. Switching language preserves inputs and calculation state; JSON/CSV exchange keeps SI field names and numeric values.
 - Project JSON import/export (schema 1, SI); CSV results export.
 - `GET /api/health`: availability and version.
 - `POST /api/analyze`: JSON fields `semiSpanM`, `rootChordM`, `tipChordM`, `uniformLoadNPerM`, `youngModulusPa`, `secondMomentM4`; optional `intervals` (1..1000, default 100) and `thicknessRatio` (0.06..0.24, default 0.12). Returns geometry, summary, sampled sections and assumptions. Invalid input returns HTTP 400.
