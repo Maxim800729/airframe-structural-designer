@@ -1,5 +1,14 @@
 # Validation of milestone 0.2
 
+## Shared web / Java / NX planform and portfolio media
+
+- Java 21 offline Maven verify passed: 34 JUnit cases, zero failures/errors/skips. Fourteen pure Python NX tests passed outside NX and again inside NX 12.
+- The live Java API and independent NX section mathematics agreed for the legacy, swept and kinked fixtures: section count, span, chord, leading-edge offset and integrated wing area. The same guard now runs against the CI container.
+- Browser checked the swept-wing preset, both interface languages, the 17.48 m² area display, 28.93 mm beam tip deflection, 25 rib stations and export of sweep/kink SI values. No console warnings/errors or desktop horizontal overflow were observed. A disabled preset button discovered during inspection was fixed and exercised successfully.
+- The actual downloaded JSON (12 m / 2.4 m / 0.9 m / 25° / 1.5 m) and byte-identical downloaded journal built a fresh part in NX 12. It saved 30 solid bodies: 4 webs, 25 ribs and 1 hidden envelope. Measured full span: 12000.000000000007 mm. Root/kink/tip section chords: 2400 / 1638.958627 / 900 mm; outer quarter-chord sweep: 25°. This is a geometry roundtrip, not a coupled strength calculation.
+- README captures are actual application/NX screenshots. The 45-second silent MP4 is an edited sequence of those captures, with captions. No Siemens binaries or generated proprietary parts are committed.
+- Local Docker engine access remains unavailable to the agent; the rebuilt Java 21 JAR is ready for the user's `run-docker-ready.cmd` update. Browser JSON re-import was attempted, but the file-picker automation did not complete; it is not claimed as verified.
+
 ## Docker update using the packaged application
 
 - Added `run-docker-ready.cmd` and a Compose override that reuse the existing Airframe Java image and packaged JAR, avoiding Maven Central after the reported Surefire provider download timeout.
@@ -17,13 +26,13 @@
 
 - NX 12 built and saved the 12 m structure using separate inner/outer panel lofts joined at Y=±1500 mm. The reference sections have chords 2400 mm, 1638.958627 mm and 900 mm at root, kink and tip. Root and kink trailing-edge X both equal -2400 mm; the leading edge stays straight. Outer quarter-chord sweep is 25 degrees; the inner quarter-chord sweep differs.
 - Fourteen Python tests passed inside NX, including straight leading edge, unswept inner trailing edge, sharp planform slope change, invalid kink rejection, continuous spar centerlines, mirrored panels and 5 mm web normal thickness on each panel. All component solid/extent and 5 mm rib thickness checks passed; 25 ribs, 4 spar web bodies and 1 hidden envelope were saved.
-- Kink geometry is configured in the NX example JSON. The existing browser/API remains the zero-sweep trapezoid.
+- Historical milestone: kink was initially configured only in the NX fixture; the browser/API now exposes it (see the current milestone above).
 
 ## Swept NX variant
 
 - NX 12 built and saved the 12 m span, 2.4/0.9 m chord variant at 25 degrees aft quarter-chord sweep. Nominal quarter-chord X is -600 mm at root and -3397.845949 mm at either tip (aft displacement 2797.845949 mm).
 - Eleven Python tests passed inside NX, including swept section placement, symmetry, normal web thickness, and rejection of invalid sweep inputs. All 25 rib thickness checks and component solid/extent checks passed; 4 webs, 25 ribs and 1 hidden envelope were saved.
-- Swept CAD uses optional NX project parameter `quarterChordSweepDeg`; the existing web/API planform remains at zero sweep. `chordwiseExtentMm` reports the swept bounding-box extent; `maxChordMm` records the maximum nominal section chord.
+- Historical milestone: swept CAD was initially configured only in the NX fixture; the browser/API now exposes `quarterChordSweepDeg`. `chordwiseExtentMm` reports the swept bounding-box extent; `maxChordMm` records the maximum nominal section chord.
 
 ## Forward-facing orientation
 

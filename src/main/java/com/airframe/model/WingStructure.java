@@ -24,7 +24,7 @@ public record WingStructure(boolean enabled, double frontSparRatio, double rearS
         if (Math.ceil(geometry.semiSpanM() / ribSpacingM) > 100) {
             throw new IllegalArgumentException("Choose a larger rib pitch: at most 201 ribs are supported");
         }
-        if (sparThicknessM > .02 * Math.min(geometry.rootChordM(), geometry.tipChordM())) {
+        if (sparThicknessM > .02 * geometry.minimumChordM()) {
             throw new IllegalArgumentException("Spar wall exceeds 2% of the smallest chord");
         }
         if (ribThicknessM > .1 * Math.min(actualPitchM(geometry.semiSpanM()), geometry.semiSpanM())) {

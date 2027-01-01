@@ -27,6 +27,9 @@ jobs:
             if curl --fail --silent http://127.0.0.1:8080/api/health; then
               curl --fail --silent --show-error --output /tmp/airframe-home.html http://127.0.0.1:8080/
               grep -q 'Wing analysis' /tmp/airframe-home.html
+              curl --fail --silent --show-error --output /tmp/airframe-i18n.js http://127.0.0.1:8080/i18n.js
+              grep -q 'airframe.language' /tmp/airframe-i18n.js
+              python3 scripts/check-cad-contract.py
               exit 0
             fi
             sleep 2

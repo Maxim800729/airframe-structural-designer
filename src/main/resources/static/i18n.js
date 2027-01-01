@@ -1,6 +1,18 @@
 // English source strings are stable keys. Translate text nodes without replacing
 // labels, links, input elements, or their event handlers.
 const ru = {
+  'Quarter-chord sweep': 'Стреловидность по ¼ хорды',
+  'Trailing-edge kink from root': 'Излом задней кромки от корня',
+  'Sweep is measured at quarter chord; with a kink it applies to the outer panel.': 'Стреловидность измеряется по ¼ хорды; при изломе относится к внешней панели.',
+  'Zero disables the kink. Positive sweep moves tips aft.': 'Ноль выключает излом. Положительный угол смещает законцовки назад.',
+  'Load swept-wing example': 'Пример стреловидного крыла',
+  '{angle}° · outer quarter chord': '{angle}° · ¼ хорды внешней панели',
+  '{angle}° · quarter chord': '{angle}° · по линии ¼ хорды',
+  'Symmetric wing, span {span} metres, quarter-chord sweep {angle} degrees, kink {kink} metres from root.': 'Симметричное крыло, размах {span} м, стреловидность по ¼ хорды {angle}°, излом на {kink} м от корня.',
+  'Quarter-chord sweep must be between -45 and 45 degrees': 'Стреловидность по ¼ хорды должна быть от −45° до 45°',
+  'Kink must be at least 0.05 m from root and tip, or zero to disable': 'Излом должен отстоять от корня и конца минимум на 0,05 м; ноль выключает излом',
+  'Kink chord must be at least 0.01 m; adjust kink position or sweep': 'Хорда в изломе должна быть не менее 0,01 м; измените положение излома или стреловидность',
+  'Rebuild and restart the Java application to enable swept geometry.': 'Пересоберите и перезапустите приложение, чтобы включить стреловидную геометрию.',
   'Airframe · Wing analysis': 'Airframe · Расчёт крыла',
   'Skip to analysis': 'Перейти к расчёту',
   'Application navigation': 'Навигация приложения',

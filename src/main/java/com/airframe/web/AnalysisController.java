@@ -27,7 +27,8 @@ public class AnalysisController {
     public AnalysisResponse analyze(@Valid @RequestBody AnalysisRequest request) {
         var wing = new CantileverWing(request.semiSpanM(), request.uniformLoadNPerM(),
                 request.youngModulusPa(), request.secondMomentM4());
-        var geometry = new WingGeometry(request.semiSpanM(), request.rootChordM(), request.tipChordM());
+        var geometry = new WingGeometry(request.semiSpanM(), request.rootChordM(), request.tipChordM(),
+                valueOr(request.quarterChordSweepDeg(), 0), valueOr(request.trailingEdgeKinkSpanM(), 0));
         var result = calculator.analyze(wing, request.intervals() == null ? 100 : request.intervals());
         var profile = new AirfoilProfile(request.thicknessRatio() == null ? 0.12 : request.thicknessRatio());
         var structure = new WingStructure(Boolean.TRUE.equals(request.structureEnabled()),
@@ -36,7 +37,8 @@ public class AnalysisController {
         structure.validateFor(geometry);
         return new AnalysisResponse(1, "SI", wing,
                 new Geometry(geometry.semiSpanM(), geometry.rootChordM(), geometry.tipChordM(),
-                        geometry.fullSpanM(), geometry.areaM2(), geometry.aspectRatio(), geometry.taperRatio()),
+                        geometry.fullSpanM(), geometry.areaM2(), geometry.aspectRatio(), geometry.taperRatio(),
+                        geometry.quarterChordSweepDeg(), geometry.trailingEdgeKinkSpanM(), geometry.planformSections()),
                 new Summary(result.root().shearN(), result.root().bendingMomentNm(), result.tip().deflectionM()),
                 result.sections(), new Airfoil("NACA00", profile.thicknessRatio(), "closed", profile.contour()),
                 new Structure(structure, structure.ribStationsM(wing.semiSpanM()),
@@ -51,7 +53,8 @@ public class AnalysisController {
     private static double valueOr(Double value, double fallback) { return value == null ? fallback : value; }
     public record Structure(WingStructure parameters, List<Double> ribStationsM, double actualRibPitchM) { }
     public record Geometry(double semiSpanM, double rootChordM, double tipChordM, double fullSpanM,
-                           double areaM2, double aspectRatio, double taperRatio) { }
+                           double areaM2, double aspectRatio, double taperRatio, double quarterChordSweepDeg,
+                           double trailingEdgeKinkSpanM, List<WingGeometry.PlanformSection> planformSections) { }
     public record AnalysisResponse(int schemaVersion, String units, CantileverWing beam, Geometry geometry,
                                    Summary summary, List<SectionResult> sections, Airfoil airfoil, Structure structure, List<String> assumptions) { }
     public record Airfoil(String family, double thicknessRatio, String trailingEdge,

@@ -1,11 +1,11 @@
 import { t, locale, setText, initLanguage, localizeValidation } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 const structureDefaults = { structureEnabled: false, frontSparRatio: .20, rearSparRatio: .65, ribSpacingM: .5, sparThicknessM: .005, ribThicknessM: .005 };
-const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100, ...structureDefaults, structureEnabled: true };
-const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'thicknessPercent', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4', 'frontSparPercent', 'rearSparPercent', 'ribSpacingM', 'sparThicknessMm', 'ribThicknessMm'];
+const defaults = { semiSpanM: 5, rootChordM: 1.8, tipChordM: 0.9, thicknessRatio: .12, quarterChordSweepDeg: 0, trailingEdgeKinkSpanM: 0, uniformLoadNPerM: 1000, youngModulusPa: 70e9, secondMomentM4: 8e-5, intervals: 100, ...structureDefaults, structureEnabled: true };
+const inputNames = ['semiSpanM', 'rootChordM', 'tipChordM', 'thicknessPercent', 'quarterChordSweepDeg', 'trailingEdgeKinkSpanM', 'uniformLoadNPerM', 'youngModulusGPa', 'secondMomentM4', 'frontSparPercent', 'rearSparPercent', 'ribSpacingM', 'sparThicknessMm', 'ribThicknessMm'];
 const conversions = { youngModulusGPa: ['youngModulusPa', 1e9], thicknessPercent: ['thicknessRatio', .01], frontSparPercent: ['frontSparRatio', .01], rearSparPercent: ['rearSparRatio', .01], sparThicknessMm: ['sparThicknessM', .001], ribThicknessMm: ['ribThicknessM', .001] };
 const inputForApi = Object.fromEntries(Object.entries(conversions).map(([field, [api]]) => [api, field]));
-const supportedParameters = values => ({ thicknessRatio: .12, ...structureDefaults, ...values });
+const supportedParameters = values => ({ thicknessRatio: .12, quarterChordSweepDeg: 0, trailingEdgeKinkSpanM: 0, ...structureDefaults, ...values });
 const validParameters = values => Object.keys(defaults).filter(k => k !== 'structureEnabled').every(k => Number.isFinite(values[k])) && typeof values.structureEnabled === 'boolean';
 const form = $('analysis-form');
 let result = null;
@@ -56,7 +56,7 @@ async function analyze() {
   controller = active;
   const timeout = setTimeout(() => active.abort(), 12000);
   $('analyze-button').disabled = true;
-  for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = true;
+  for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'portfolio-button', 'import-button']) $(name).disabled = true;
   setText('analyze-button', 'Calculating…');
   $('results').setAttribute('aria-busy', 'true');
   setText('calculation-state', 'Calculating with the Java API…');
@@ -93,7 +93,7 @@ async function analyze() {
     clearTimeout(timeout);
     if (controller === active) {
       $('analyze-button').disabled = false;
-      for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'import-button']) $(name).disabled = false;
+      for (const name of [...inputNames, 'structureEnabled', 'reset-button', 'portfolio-button', 'import-button']) $(name).disabled = false;
       setText('analyze-button', 'Analyze wing');
       $('results').setAttribute('aria-busy', 'false');
     }
@@ -111,6 +111,7 @@ function render() {
   setText('aspect-ratio', 'Aspect ratio {value}', {value: format(geometry.aspectRatio)});
   $('full-span').textContent = `${format(geometry.fullSpanM)} ${t('m')}`;
   $('taper-ratio').textContent = format(geometry.taperRatio, 3);
+  setText('sweep-summary', geometry.trailingEdgeKinkSpanM ? '{angle}° · outer quarter chord' : '{angle}° · quarter chord', {angle: format(geometry.quarterChordSweepDeg, 1)});
   const structure = result.structure;
   structure?.parameters.enabled
     ? setText('structure-summary', 'NX structure: 4 spar webs · {count} ribs · actual pitch {pitch} m. Geometry only; I remains prescribed.', {count: structure.ribStationsM.length, pitch: format(structure.actualRibPitchM, 3)})
@@ -140,39 +141,60 @@ function renderStation() {
 
 function drawPlanform(fraction) {
   const g = result.geometry;
-  const scale = Math.min(628 / g.fullSpanM, 120 / Math.max(g.rootChordM, g.tipChordM));
-  const semiSpan = g.semiSpanM * scale;
-  const left = 380 - semiSpan, right = 380 + semiSpan;
-  const rootHeight = g.rootChordM * scale;
-  const tipHeight = g.tipChordM * scale;
-  const tipOffset = .25 * (rootHeight - tipHeight);
-  const rootLead = 45 - Math.min(0, tipOffset), tipLead = rootLead + tipOffset;
-  let ribs = '';
-  if (result.structure?.parameters.enabled) {
-    for (const station of result.structure.ribStationsM) {
-      const f = Math.abs(station) / g.semiSpanM;
-      const x = 380 + station / g.semiSpanM * semiSpan;
-      ribs += `<line x1="${x}" y1="${rootLead + f*tipOffset}" x2="${x}" y2="${rootLead + f*tipOffset + rootHeight + f * (tipHeight - rootHeight)}" stroke="#5d9fa1" stroke-opacity=".7"/>`;
+  if (!g.planformSections) throw new Error('Rebuild and restart the Java application to enable swept geometry.');
+  const sections = g.planformSections;
+  const minAft = Math.min(...sections.map(s => s.leadingEdgeAftM));
+  const maxAft = Math.max(...sections.map(s => s.leadingEdgeAftM+s.chordM));
+  const scale = Math.min(628/g.fullSpanM, 120/(maxAft-minAft));
+  const x = span => 380+span*scale;
+  const y = aft => 45+(aft-minAft)*scale;
+  const at = span => {
+    const distance = Math.abs(span);
+    for (let i=1;i<sections.length;i++) {
+      const a=sections[i-1], b=sections[i];
+      if (distance <= b.spanM+1e-10) {
+        const f=(distance-a.spanM)/(b.spanM-a.spanM);
+        return {chordM:a.chordM+f*(b.chordM-a.chordM),leadingEdgeAftM:a.leadingEdgeAftM+f*(b.leadingEdgeAftM-a.leadingEdgeAftM)};
+      }
     }
-    for (const ratio of [result.structure.parameters.frontSparRatio, result.structure.parameters.rearSparRatio]) {
-      ribs += `<path d="M${left} ${tipLead + tipHeight*ratio}L380 ${rootLead + rootHeight*ratio}L${right} ${tipLead + tipHeight*ratio}" fill="none" stroke="#bf8035" stroke-width="2"/>`;
+    return sections.at(-1);
+  };
+  const mirrored = [...sections.slice(1).reverse().map(s=>({...s,spanM:-s.spanM})), ...sections];
+  const line = ratio => mirrored.map(s=>`${x(s.spanM)},${y(s.leadingEdgeAftM+ratio*s.chordM)}`).join(' ');
+  const outline = [...mirrored.map(s=>`${x(s.spanM)},${y(s.leadingEdgeAftM)}`), ...[...mirrored].reverse().map(s=>`${x(s.spanM)},${y(s.leadingEdgeAftM+s.chordM)}`)].join(' ');
+  let structure = '';
+  if (result.structure?.parameters.enabled) {
+    for (const span of result.structure.ribStationsM) {
+      const section=at(span);
+      structure += `<line x1="${x(span)}" x2="${x(span)}" y1="${y(section.leadingEdgeAftM)}" y2="${y(section.leadingEdgeAftM+section.chordM)}" stroke="#5d9fa1" stroke-opacity=".7"/>`;
+    }
+    for (const ratio of [result.structure.parameters.frontSparRatio, result.structure.parameters.rearSparRatio])
+      structure += `<polyline points="${line(ratio)}" fill="none" stroke="#bf8035" stroke-width="2"/>`;
+  }
+  let kinks='';
+  if (g.trailingEdgeKinkSpanM) {
+    for (const sign of [-1,1]) {
+      const span=sign*g.trailingEdgeKinkSpanM, section=at(span);
+      kinks += `<circle cx="${x(span)}" cy="${y(section.leadingEdgeAftM+section.chordM)}" r="3.5" fill="#7758a6"/>`;
     }
   }
-  const stationX = 380 + semiSpan * fraction;
-  const stationHeight = rootHeight + fraction * (tipHeight - rootHeight);
-  const svg = $('planform');
-  svg.setAttribute('aria-label', t('Symmetric trapezoidal wing, full span {span} metres, selected station {station} metres from root. Quarter-chord sweep zero degrees. Planform display only.', {span: format(g.fullSpanM), station: format(fraction*g.semiSpanM)}));
+  const span=fraction*g.semiSpanM, selected=at(span);
+  const svg=$('planform');
+  svg.setAttribute('aria-label', t('Symmetric wing, span {span} metres, quarter-chord sweep {angle} degrees, kink {kink} metres from root.', {span:format(g.fullSpanM),angle:format(g.quarterChordSweepDeg,1),kink:format(g.trailingEdgeKinkSpanM)}));
   svg.innerHTML = `<defs><linearGradient id="wing-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8e3df" stop-opacity=".65"/><stop offset="1" stop-color="#dcefeb" stop-opacity=".55"/></linearGradient></defs>
-    <path d="M${left} ${tipLead}L380 ${rootLead} ${right} ${tipLead}V${tipLead + tipHeight}L380 ${rootLead + rootHeight} ${left} ${tipLead + tipHeight}Z" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
-    <line x1="${left}" x2="${right}" y1="${rootLead + .25*rootHeight}" y2="${rootLead + .25*rootHeight}" stroke="#6279a6" stroke-dasharray="5 5"/><title>${t('Quarter-chord sweep: 0 degrees')}</title>${ribs}<line x1="380" x2="380" y1="31" y2="${rootLead + 14 + rootHeight}" stroke="#315c6b" stroke-dasharray="4 4"/>
+    <polygon points="${outline}" fill="url(#wing-fill)" stroke="#298e91" stroke-width="1.8"/>
+    <polyline points="${line(.25)}" fill="none" stroke="#6279a6" stroke-dasharray="5 5"/>
+    ${structure}${kinks}
+    <line x1="380" x2="380" y1="31" y2="${y(sections[0].chordM)+14}" stroke="#315c6b" stroke-dasharray="4 4"/>
     <text x="380" y="23" text-anchor="middle" fill="#587684" font-size="12">${t('ROOT / FIXED SUPPORT')}</text>
-    <line x1="${stationX}" x2="${stationX}" y1="${rootLead + fraction*tipOffset - 3}" y2="${rootLead + fraction*tipOffset + stationHeight + 3}" stroke="#087e83" stroke-width="3"/>
-    <circle cx="${stationX}" cy="${rootLead + fraction*tipOffset}" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
-    <line x1="${left}" x2="${right}" y1="201" y2="201" stroke="#b2c5cf"/>
-    <path d="M${left} 196v10M${right} 196v10" stroke="#a8bfca"/>
+    <line x1="${x(span)}" x2="${x(span)}" y1="${y(selected.leadingEdgeAftM)-3}" y2="${y(selected.leadingEdgeAftM+selected.chordM)+3}" stroke="#087e83" stroke-width="3"/>
+    <circle cx="${x(span)}" cy="${y(selected.leadingEdgeAftM)}" r="4" fill="#087e83" stroke="white" stroke-width="2"/>
+    <line x1="${x(-g.semiSpanM)}" x2="${x(g.semiSpanM)}" y1="201" y2="201" stroke="#b2c5cf"/>
+    <path d="M${x(-g.semiSpanM)} 196v10M${x(g.semiSpanM)} 196v10" stroke="#a8bfca"/>
     <rect x="313" y="190" width="134" height="23" rx="4" fill="#f8fafb"/>
-    <text x="380" y="206" text-anchor="middle" fill="#597984" font-size="13">${t('{value} m full span', {value: format(g.fullSpanM)})}</text>`;
+    <text x="380" y="206" text-anchor="middle" fill="#597984" font-size="13">${t('{value} m full span', {value:format(g.fullSpanM)})}</text>`;
 }
+
 
 function drawPlot(id, key, factor, color, index) {
   const values = result.sections.map(s => s[key] * factor);
@@ -210,6 +232,7 @@ form.addEventListener('submit', event => { event.preventDefault(); analyze(); })
 for (const name of inputNames) $(name).addEventListener('input', () => { clearErrors(); localizeValidation(form); setDirty(); });
 $('structureEnabled').addEventListener('change', () => { clearErrors(); setDirty(); });
 $('station').addEventListener('input', renderStation);
+$('portfolio-button').addEventListener('click', () => { fillInputs({ ...defaults, semiSpanM: 6, rootChordM: 2.4, quarterChordSweepDeg: 25, trailingEdgeKinkSpanM: 1.5 }); $('station').value = '50'; setDirty(); analyze(); });
 $('reset-button').addEventListener('click', () => { fillInputs(defaults); $('station').value = '50'; setDirty(); analyze(); });
 $('export-json').addEventListener('click', () => {
   if (!result || dirty) return;

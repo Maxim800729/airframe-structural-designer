@@ -85,4 +85,20 @@ class AnalysisApiTest {
         assertEquals(.028928571428571428, body.path("summary").path("tipDeflectionM").asDouble(), 1e-12);
         assertEquals(400, post(VALID.replace("\"intervals\":100", "\"frontSparRatio\":0.8,\"rearSparRatio\":0.2")).statusCode());
     }
+
+    @Test void sweptKinkLayoutIsExposedWithIndependentBeamResponse() throws Exception {
+        String request = VALID.replace("\"semiSpanM\":5", "\"semiSpanM\":6")
+                .replace("\"rootChordM\":1.8", "\"rootChordM\":2.4")
+                .replace("\"intervals\":100", "\"structureEnabled\":true,\"quarterChordSweepDeg\":25,\"trailingEdgeKinkSpanM\":1.5");
+        var response = post(request);
+        assertEquals(200, response.statusCode());
+        var body=json.readTree(response.body());
+        assertEquals(17.48375176302, body.path("geometry").path("areaM2").asDouble(), 1e-10);
+        assertEquals(3, body.path("geometry").path("planformSections").size());
+        assertEquals(1.6389586271700018, body.path("geometry").path("planformSections").get(1).path("chordM").asDouble(), 1e-12);
+        assertEquals(.028928571428571428, body.path("summary").path("tipDeflectionM").asDouble(), 1e-12);
+        assertEquals(25, body.path("structure").path("ribStationsM").size());
+        assertEquals(400, post(request.replace("\"trailingEdgeKinkSpanM\":1.5", "\"trailingEdgeKinkSpanM\":6")).statusCode());
+        assertEquals(400, post(request.replace("\"quarterChordSweepDeg\":25", "\"quarterChordSweepDeg\":46")).statusCode());
+    }
 }
